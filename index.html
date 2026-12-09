@@ -177,6 +177,11 @@ footer img{height:54px;opacity:.9}
 .wa:hover{background:#18753f}
 .wa svg{width:16px;height:16px}
 .pin{width:100%;font-size:30px !important;letter-spacing:.7em !important;text-align:center;font-weight:900;padding-left:.7em !important}
+.finfo{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;max-width:900px;margin:22px auto 0;padding:0 18px;text-align:left}
+.finfo div{display:grid;gap:6px;font-size:13px}
+.finfo b{font-weight:600}
+.finfo a{color:var(--ink);font-weight:600;text-underline-offset:3px}
+@media (max-width:760px){.finfo{grid-template-columns:1fr 1fr}footer{padding-bottom:100px}}
 .mbar{display:none}
 @media (max-width:760px){
   .hero{grid-template-columns:1fr}
@@ -215,7 +220,15 @@ footer img{height:54px;opacity:.9}
 </header>
 
 <main class="wrap" id="app"></main>
-<footer><img src="logo-black.png" alt="BEKIM. Hair Concept"><p class="kicker" style="margin-top:12px">Tarija · Bolivia</p></footer>
+<footer>
+  <img src="logo-black.png" alt="BEKIM. Hair Concept">
+  <div class="finfo">
+    <div><span class="kicker">Horario</span><b>9:00 – 21:00</b></div>
+    <div><span class="kicker">Ubicación</span><a href="https://www.google.com/maps/search/?api=1&query=F78C%2BXPQ%20Tarija%2C%20Bolivia" target="_blank" rel="noopener">F78C+XPQ, Tarija – Ver en el mapa</a></div>
+    <div><span class="kicker">WhatsApp</span><a href="https://wa.me/59157888461" target="_blank" rel="noopener">+591 57888461</a></div>
+    <div><span class="kicker">Instagram</span><a href="https://www.instagram.com/bekimurban/" target="_blank" rel="noopener">@bekimurban</a></div>
+  </div>
+</footer>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -235,9 +248,9 @@ const BARBERS = [
   {id:'luis', name:'Luis', role:'Color y tendencias', rating:4.7, color:'#6e6e68', ini:'L'}
 ];
 /* Configuración de la barbería: reemplazar por los datos reales */
-const BARBERIA_WA = '59170000000';   // WhatsApp de la barbería (591 + número)
+const BARBERIA_WA = '59157888461';   // WhatsApp de la barbería (591 + número)
 const PANEL_PIN  = '1234';           // PIN del panel (demo)
-const OPEN = ['09:00','09:30','10:00','10:30','11:00','11:30','12:00','14:00','14:30','15:00','15:30','16:00','16:30','17:00','17:30','18:00','18:30','19:00'];
+const OPEN = (()=>{const r=[];for(let h=9;h<21;h++){r.push(String(h).padStart(2,'0')+':00',String(h).padStart(2,'0')+':30');}return r;})(); // 09:00 a 20:30
 const DAYS = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
 const MONTHS = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 
@@ -374,7 +387,8 @@ function homeView(){
   <section class="hero">
     <div class="l">
       <img src="logo-white.png" alt="BEKIM. Hair Concept — Urban Barber">
-      <div class="kicker">Abierto hoy · 9:00 – 19:30</div>
+      <div class="kicker">Abierto hoy · 9:00 – 21:00</div>
+      <p style="color:#fff;font-weight:700;font-size:17px;margin-bottom:8px">No es solo un corte, sino una experiencia.</p>
       <p>Elige tu servicio, tu barbero y la hora que te quede. Reserva en menos de un minuto, sin filas y sin llamadas.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <button class="cta" onclick="startBooking()">Reservar ahora</button>
@@ -429,7 +443,7 @@ function bookView(){
       </button>`).join('')}</div>`;
   if(step===2){
     const ds=[]; for(let i=0;i<14;i++){const d=new Date(today);d.setDate(d.getDate()+i);ds.push(d);}
-    const groups=[['Mañana',OPEN.filter(t=>t<'13:00')],['Tarde',OPEN.filter(t=>t>='13:00')]];
+    const groups=[['Mañana',OPEN.filter(t=>t<'13:00')],['Tarde',OPEN.filter(t=>t>='13:00'&&t<'18:00')],['Noche',OPEN.filter(t=>t>='18:00')]];
     body=`<div class="dates">${ds.map(d=>{const closed=d.getDay()===0;return `
         <button class="date ${draft.date===iso(d)?'sel':''}" ${closed?'disabled title="Cerrado"':''} onclick="pick('date','${iso(d)}')">
           <small>${DAYS[d.getDay()]}</small><b>${d.getDate()}</b><small>${MONTHS[d.getMonth()]}</small>

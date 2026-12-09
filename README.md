@@ -15,7 +15,7 @@ Frontend de demostración del sistema de reservas para la barbería BEKIM. Hair 
 
 Al inicio del `<script>` en `index.html`:
 
-- `BARBERIA_WA`: número de WhatsApp de la barbería (591 + número). Ahora tiene uno de ejemplo.
+- `BARBERIA_WA`: número de WhatsApp de la barbería (59157888461).
 - `PANEL_PIN`: PIN del panel (demo: 1234).
 
 ## Cómo verlo
