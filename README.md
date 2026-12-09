@@ -7,8 +7,16 @@ Frontend de demostración del sistema de reservas para la barbería BEKIM. Hair 
 - **Inicio:** turnos libres del día, servicios con precios en Bs y equipo de barberos.
 - **Reserva en 4 pasos:** servicio → barbero (o sin preferencia) → fecha y hora → confirmación.
 - **Registro por número de celular (+591):** código de 4 dígitos, sin contraseña. La primera vez pide el nombre.
-- **Mis reservas:** el cliente ve y cancela sus citas.
-- **Panel de la barbería:** agenda por día y por barbero, citas, ingreso estimado, ocupación y confirmación de citas pendientes.
+- **Mis reservas:** el cliente ve, reprograma y cancela sus citas.
+- **Confirmación por WhatsApp:** al reservar, un botón abre WhatsApp con los datos de la cita para enviarlos a la barbería.
+- **Panel de la barbería (con PIN):** agenda por día y por barbero, citas, ingreso estimado, ocupación y confirmación de citas pendientes.
+
+## Configuración
+
+Al inicio del `<script>` en `index.html`:
+
+- `BARBERIA_WA`: número de WhatsApp de la barbería (591 + número). Ahora tiene uno de ejemplo.
+- `PANEL_PIN`: PIN del panel (demo: 1234).
 
 ## Cómo verlo
 

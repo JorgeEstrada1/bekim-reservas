@@ -37,6 +37,7 @@ nav button.on{color:var(--ink);border-color:var(--ink)}
 .hero .r{border-left:1px solid #262626;padding:30px;display:grid;gap:10px;align-content:center}
 .cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--ink);color:var(--onink);font-weight:700;font-size:12px;letter-spacing:.24em;text-transform:uppercase;padding:15px 24px;border:1px solid var(--ink);transition:background .15s,color .15s}
 .cta:hover{background:#2a2a2a}
+a.cta{text-decoration:none}
 .cta.ghost{background:transparent;color:var(--ink)}
 .cta.ghost:hover{background:var(--ink);color:var(--onink)}
 .hero .cta{background:#fff;color:#0b0b0b;border-color:#fff}
@@ -172,6 +173,10 @@ footer img{height:54px;opacity:.9}
 .me{display:flex;align-items:center;gap:14px;background:var(--panel);border:1px solid var(--line);padding:16px;margin-bottom:18px;max-width:520px}
 .me .avatar{width:46px;height:46px;font-size:18px;background:var(--ink)}
 .full{width:100%;margin-top:8px}
+.wa{background:#1f8f4e;border-color:#1f8f4e;color:#fff}
+.wa:hover{background:#18753f}
+.wa svg{width:16px;height:16px}
+.pin{width:100%;font-size:30px !important;letter-spacing:.7em !important;text-align:center;font-weight:900;padding-left:.7em !important}
 .mbar{display:none}
 @media (max-width:760px){
   .hero{grid-template-columns:1fr}
@@ -229,6 +234,9 @@ const BARBERS = [
   {id:'marco', name:'Marco', role:'Clásicos y barba', rating:4.8, color:'#3a3a3a', ini:'M'},
   {id:'luis', name:'Luis', role:'Color y tendencias', rating:4.7, color:'#6e6e68', ini:'L'}
 ];
+/* Configuración de la barbería: reemplazar por los datos reales */
+const BARBERIA_WA = '59170000000';   // WhatsApp de la barbería (591 + número)
+const PANEL_PIN  = '1234';           // PIN del panel (demo)
 const OPEN = ['09:00','09:30','10:00','10:30','11:00','11:30','12:00','14:00','14:30','15:00','15:30','16:00','16:30','17:00','17:30','18:00','18:30','19:00'];
 const DAYS = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
 const MONTHS = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -259,7 +267,8 @@ const save = () => { try{ localStorage.setItem('bekim_bookings', JSON.stringify(
 let view='home', step=0;
 let draft={service:null,barber:null,date:null,time:null,name:'',phone:'',note:''};
 let adminDate=iso(today), adminBarber='all';
-let lastBooking=null;
+let lastBooking=null, wasResched=false;
+let adminOk=false; try{ adminOk=sessionStorage.getItem('bekim_admin')==='1'; }catch(e){}
 
 /* ---------- Cuenta por número de celular ---------- */
 let users={}; try{ users=JSON.parse(localStorage.getItem('bekim_users'))||{}; }catch(e){}
@@ -402,7 +411,7 @@ function homeView(){
 }
 
 function bookView(){
-  const titles=['Elige tu servicio','Elige tu barbero','Fecha y hora',session?'Confirma tu reserva':'Casi listo'];
+  const titles=['Elige tu servicio','Elige tu barbero',draft.reschedId?'Nueva fecha y hora':'Fecha y hora',session?'Confirma tu reserva':'Casi listo'];
   let body='';
   if(step===0) body=`<div class="grid">${SERVICES.map(s=>`
       <button class="card ${draft.service===s.id?'sel':''}" onclick="pick('service','${s.id}')">
@@ -443,7 +452,7 @@ function bookView(){
       </div>` : `<p style="color:var(--muted);font-size:14px;margin:-8px 0 16px;max-width:440px">Para guardar tu reserva solo necesitamos tu número. La próxima vez entras directo.</p>${authBox()}`;
 
   const s=svc(draft.service), b=brb(draft.barber);
-  const nextLabel = step===3?'Confirmar reserva':'Continuar';
+  const nextLabel = step===3?(draft.reschedId?'Guardar cambio':'Confirmar reserva'):'Continuar';
   return `
   <div class="layout">
     <div>
@@ -478,7 +487,7 @@ function doneView(){
   const b=lastBooking, s=svc(b.service), br=brb(b.barber);
   return `<div class="success">
     <div class="tick"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></div>
-    <h2 style="font-size:32px">¡Reserva confirmada!</h2>
+    <h2 style="font-size:32px">${wasResched?'¡Cita reprogramada!':'¡Reserva confirmada!'}</h2>
     <p style="color:var(--muted);margin-top:8px">Te esperamos, ${b.name.split(' ')[0]}. Llega 5 minutos antes.</p>
     <div class="ticket">
       <div class="meta" style="color:var(--muted);font-size:12px">CÓDIGO DE RESERVA</div>
@@ -489,9 +498,10 @@ function doneView(){
       <div class="row" style="border:none"><span>Total</span><span style="font-weight:800">Bs ${s.price}</span></div>
     </div>
     <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
-      <button class="cta" onclick="go('mine')">Ver mis reservas</button>
-      <button class="cta ghost" onclick="go('home')">Volver al inicio</button>
+      <a class="cta wa" href="${waLink(b)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2s.2-1.1.1-1.2-.2-.1-.4-.2z"/></svg>Enviar por WhatsApp</a>
+      <button class="cta ghost" onclick="go('mine')">Ver mis reservas</button>
     </div>
+    <p style="font-size:12px;color:var(--muted);margin-top:14px">Envía tu reserva al WhatsApp de la barbería para que la tengan anotada.</p>
   </div>`;
 }
 
@@ -510,20 +520,28 @@ function mineView(){
       <div><h4>${s.name} con ${br.name}</h4><p>${b.id} · Bs ${s.price}</p></div>
       <div style="display:grid;gap:6px;justify-items:end">
         <span class="pill ${b.status}">${{ok:'Confirmada',wait:'Pendiente',off:'Cancelada'}[b.status]}</span>
-        ${b.status!=='off'?`<button class="small-btn" onclick="cancelB('${b.id}')">Cancelar</button>`:''}
+        ${b.status!=='off'?`<div style="display:flex;gap:6px"><button class="small-btn" onclick="resched('${b.id}')">Reprogramar</button><button class="small-btn" onclick="cancelB('${b.id}')">Cancelar</button></div>`:''}
       </div>
     </div>`}).join('')}</div>`
   :`<div class="empty"><p>Aún no tienes reservas.</p><button class="cta" style="margin-top:16px" onclick="startBooking()">Reservar mi primer corte</button></div>`}`;
 }
 
 function adminView(){
+  if(!adminOk) return `<div style="padding-top:28px"><div class="step-label">Administración</div><h2 class="section-title">Panel de la barbería</h2></div>
+    <div class="auth" style="margin-bottom:80px">
+      <h3>Acceso para el equipo</h3>
+      <p class="sub">Ingresa el PIN del panel para ver la agenda.</p>
+      <input id="pinIn" class="pin" type="password" inputmode="numeric" maxlength="4" placeholder="····" oninput="onPin(this)">
+      <span class="err" id="pinErr" style="display:block;margin-top:6px"></span>
+      <div class="demo"><b>Modo demostración:</b> el PIN es <b>${PANEL_PIN}</b></div>
+    </div>`;
   const day=bookings.filter(b=>b.date===adminDate&&b.status!=='off');
   const income=day.reduce((a,b)=>a+svc(b.service).price,0);
   const pend=day.filter(b=>b.status==='wait').length;
   const occ=Math.round(day.length/(OPEN.length*3)*100);
   const ds=[]; for(let i=0;i<7;i++){const d=new Date(today);d.setDate(d.getDate()+i);ds.push(d);}
   const cols=BARBERS.slice(1).filter(b=>adminBarber==='all'||b.id===adminBarber);
-  return `<div style="padding-top:28px"><div class="step-label">Administración</div><h2 class="section-title">Agenda de la barbería</h2></div>
+  return `<div style="padding-top:28px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><div class="step-label">Administración</div><h2 class="section-title">Agenda de la barbería</h2></div><button class="small-btn" style="margin-bottom:20px" onclick="lockPanel()">Cerrar panel</button></div>
   <div class="dates">${ds.map(d=>`<button class="date ${adminDate===iso(d)?'sel':''}" ${d.getDay()===0?'disabled':''} onclick="adminDate='${iso(d)}';render()"><small>${DAYS[d.getDay()]}</small><b>${d.getDate()}</b><small>${MONTHS[d.getMonth()]}</small></button>`).join('')}</div>
   <div class="kpis">
     <div class="kpi"><small>Citas</small><b>${day.length}</b></div>
@@ -563,6 +581,14 @@ function next(){ if(!canNext()) return; if(step===3) return confirmBooking(); st
 function back(){ if(step===0){ go('home'); return; } step--; render(); }
 function confirmBooking(){
   if(!session) return;
+  if(draft.reschedId){
+    const old=bookings.find(x=>x.id===draft.reschedId);
+    let nb=draft.barber;
+    if(nb==='any'){ const f=BARBERS.slice(1).find(b=>!slotTaken(draft.date,draft.time,b.id)); nb=f.id; }
+    old.date=draft.date; old.time=draft.time; old.barber=nb; old.status='ok'; if(draft.note) old.note=draft.note;
+    save(); lastBooking=old; wasResched=true; view='done'; render(); return;
+  }
+  wasResched=false;
   let barber=draft.barber;
   if(barber==='any'){
     const free=BARBERS.slice(1).find(b=>!slotTaken(draft.date,draft.time,b.id));
@@ -571,6 +597,23 @@ function confirmBooking(){
   const b={id:'BK'+Math.floor(2000+Math.random()*7999),date:draft.date,time:draft.time,barber,service:draft.service,name:session.name,phone:session.phone,note:draft.note,status:'ok',mine:true};
   bookings.push(b); save(); lastBooking=b; view='done'; render();
 }
+function resched(id){
+  const b=bookings.find(x=>x.id===id);
+  draft={service:b.service,barber:b.barber,date:null,time:null,note:b.note||'',reschedId:id};
+  step=2; view='book'; render(); toast('Elige la nueva fecha y hora');
+}
+function waLink(b){
+  const s=svc(b.service), br=brb(b.barber);
+  const msg=`Hola BEKIM., ${wasResched?'reprogramé':'reservé'} una cita:\n• Código: ${b.id}\n• Servicio: ${s.name} (Bs ${s.price})\n• Barbero: ${br.name}\n• Cuándo: ${fmtDate(b.date)} a las ${b.time}\n• A nombre de: ${b.name} (${b.phone})`;
+  return `https://wa.me/${BARBERIA_WA}?text=${encodeURIComponent(msg)}`;
+}
+function onPin(el){
+  el.value=el.value.replace(/\D/g,'').slice(0,4);
+  if(el.value.length<4) return;
+  if(el.value===PANEL_PIN){ adminOk=true; try{sessionStorage.setItem('bekim_admin','1')}catch(e){} render(); toast('Panel desbloqueado'); }
+  else { $('#pinErr').textContent='PIN incorrecto'; el.value=''; }
+}
+function lockPanel(){ adminOk=false; try{sessionStorage.removeItem('bekim_admin')}catch(e){} go('home'); }
 function cancelB(id){ const b=bookings.find(x=>x.id===id); b.status='off'; save(); render(); toast('Reserva cancelada — el horario quedó libre'); }
 function approve(id){ const b=bookings.find(x=>x.id===id); b.status='ok'; save(); render(); toast('Cita confirmada'); }
 
