@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BEKIM. Hair Concept — Reservas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f4f2; --panel:#ffffff; --panel2:#efefec; --line:#e2e2de;
+  --text:#0b0b0b; --muted:#76766f; --ink:#0b0b0b; --onink:#ffffff;
+  --ok:#2f7a4a; --danger:#b23a2e; --warn:#8a6a1f; --r:4px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Montserrat,system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5;font-size:15px}
+h1,h2,h3{font-family:Montserrat,sans-serif;font-weight:900;letter-spacing:-.02em;text-transform:uppercase}
+button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
+.wrap{max-width:1000px;margin:0 auto;padding:0 18px}
+.kicker{font-size:11px;letter-spacing:.42em;text-transform:uppercase;font-weight:500;color:var(--muted)}
+.rule{display:flex;align-items:center;gap:14px}
+.rule::before,.rule::after{content:"";height:1px;width:34px;background:currentColor;opacity:.7}
+
+header{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+.logo{display:flex;align-items:center}
+.logo img{height:26px;width:auto;display:block}
+nav{display:flex;gap:2px}
+nav button{padding:8px 12px;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);font-weight:600;border-bottom:2px solid transparent}
+nav button.on{color:var(--ink);border-color:var(--ink)}
+
+.hero{margin:22px 0 34px;background:var(--ink);color:var(--onink);display:grid;grid-template-columns:1.1fr 1fr;gap:0;overflow:hidden}
+.hero .l{padding:44px 38px;display:flex;flex-direction:column;justify-content:center}
+.hero .l img{width:min(360px,100%);height:auto;margin-bottom:26px}
+.hero p{color:#bdbdb6;margin:0 0 24px;max-width:420px;font-size:14px}
+.hero .kicker{color:#9a9a93;margin-bottom:12px}
+.hero .r{border-left:1px solid #262626;padding:30px;display:grid;gap:10px;align-content:center}
+.cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--ink);color:var(--onink);font-weight:700;font-size:12px;letter-spacing:.24em;text-transform:uppercase;padding:15px 24px;border:1px solid var(--ink);transition:background .15s,color .15s}
+.cta:hover{background:#2a2a2a}
+.cta.ghost{background:transparent;color:var(--ink)}
+.cta.ghost:hover{background:var(--ink);color:var(--onink)}
+.hero .cta{background:#fff;color:#0b0b0b;border-color:#fff}
+.hero .cta.ghost{background:transparent;color:#fff;border-color:#555}
+.hero .cta.ghost:hover{border-color:#fff;background:transparent}
+.stat{display:flex;justify-content:space-between;align-items:center;padding:16px 4px;border-bottom:1px solid #262626;font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:#a5a59e}
+.stat b{font-size:30px;font-weight:900;color:#fff;letter-spacing:-.02em}
+.scissor-line{display:flex;align-items:center;gap:12px;color:#777;font-size:11px;letter-spacing:.4em;text-transform:uppercase;margin-bottom:6px}
+.scissor-line::after{content:"";flex:1;height:1px;background:#333}
+
+.steps{display:flex;gap:4px;margin:8px 0 22px}
+.steps div{flex:1;height:3px;background:var(--line);transition:background .3s}
+.steps div.on{background:var(--ink)}
+.step-label{font-size:11px;letter-spacing:.42em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.section-title{font-size:30px;margin:6px 0 20px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px;text-align:left;transition:border-color .15s,transform .15s;position:relative}
+.card:hover{border-color:var(--ink)}
+.card.sel{background:var(--ink);color:var(--onink);border-color:var(--ink)}
+.card.sel .meta,.card.sel .price .meta{color:#a5a59e}
+.card.sel .price{color:#fff}
+.card.sel .ico{background:#222;color:#fff}
+.card h3{font-size:15px;margin-bottom:4px;letter-spacing:.02em}
+.card .meta{color:var(--muted);font-size:13px}
+.card .price{font-size:24px;font-weight:900;margin-top:12px;letter-spacing:-.02em}
+.card .price .meta{font-weight:500;font-size:12px;letter-spacing:0}
+.card .ico{width:38px;height:38px;background:var(--panel2);display:grid;place-items:center;margin-bottom:14px;font-size:16px}
+.check{position:absolute;top:12px;right:12px;width:22px;height:22px;border-radius:50%;background:#fff;color:#0b0b0b;display:none;place-items:center;font-size:12px;font-weight:800}
+.card.sel .check{display:grid}
+
+.barber{display:flex;gap:14px;align-items:center}
+.avatar{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:20px;font-weight:900;color:#fff;flex-shrink:0}
+.card.sel .avatar{outline:2px solid #fff;outline-offset:2px}
+.stars{font-size:12px;letter-spacing:1px}
+.tag{display:inline-block;font-size:10px;letter-spacing:.2em;text-transform:uppercase;padding:4px 8px;background:var(--panel2);color:var(--muted);margin-top:6px;font-weight:600}
+.card.sel .tag{background:#222;color:#ccc}
+
+.dates{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:thin}
+.date{min-width:64px;padding:10px 6px;background:var(--panel);border:1px solid var(--line);text-align:center}
+.date small{display:block;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.18em;font-weight:600}
+.date b{font-size:22px;font-weight:900;display:block}
+.date.sel{background:var(--ink);border-color:var(--ink);color:#fff}
+.date.sel small{color:#a5a59e}
+.date:disabled{opacity:.35;cursor:not-allowed}
+.slots-title{font-size:11px;color:var(--muted);margin:20px 0 8px;text-transform:uppercase;letter-spacing:.32em;font-weight:600}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:6px}
+.slot{padding:11px 0;background:var(--panel);border:1px solid var(--line);font-size:14px;font-weight:600}
+.slot:hover:not(:disabled){border-color:var(--ink)}
+.slot.sel{background:var(--ink);color:#fff;border-color:var(--ink)}
+.slot:disabled{opacity:.3;text-decoration:line-through;cursor:not-allowed}
+
+.form{display:grid;gap:16px;max-width:520px}
+label{font-size:11px;color:var(--muted);display:grid;gap:8px;letter-spacing:.24em;text-transform:uppercase;font-weight:600}
+input,textarea{font:inherit;font-size:15px;letter-spacing:0;text-transform:none;color:var(--text);background:var(--panel);border:1px solid var(--line);padding:13px 14px;outline:none}
+input:focus,textarea:focus{border-color:var(--ink)}
+.err{color:var(--danger);font-size:12px;min-height:14px;letter-spacing:0;text-transform:none;font-weight:500}
+
+.layout>div{min-width:0}
+.layout{display:grid;grid-template-columns:1fr 290px;gap:24px;align-items:start;padding:26px 0 120px}
+.summary{position:sticky;top:84px;background:var(--ink);color:#fff;padding:22px}
+.summary h3{font-size:14px;margin-bottom:14px;letter-spacing:.3em;font-weight:700}
+.row{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:9px 0;border-bottom:1px solid var(--line)}
+.summary .row{border-color:#262626}
+.row span:first-child{color:var(--muted)}
+.summary .row span:first-child{color:#8c8c86}
+.row span:last-child{text-align:right;font-weight:600}
+.total{display:flex;justify-content:space-between;align-items:baseline;margin-top:14px}
+.total b{font-size:30px;font-weight:900}
+.actions{display:flex;gap:10px;margin-top:26px}
+.actions .cta:disabled{opacity:.3;cursor:not-allowed}
+
+.success{text-align:center;padding:50px 0 100px;max-width:480px;margin:0 auto}
+.tick{width:74px;height:74px;border-radius:50%;background:var(--ink);display:grid;place-items:center;margin:0 auto 20px;animation:pop .4s ease}
+@keyframes pop{from{transform:scale(.4);opacity:0}}
+.ticket{background:var(--panel);border:1px solid var(--line);padding:22px;margin:24px 0;text-align:left;position:relative}
+.ticket::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--ink)}
+.ticket .code{font-size:28px;font-weight:900;letter-spacing:.1em}
+
+.list{display:grid;gap:8px;padding:24px 0 100px}
+.bk{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;background:var(--panel);border:1px solid var(--line);padding:14px}
+.bk .when{text-align:center;background:var(--ink);color:#fff;padding:8px 12px;min-width:66px}
+.bk .when b{font-size:20px;font-weight:900;display:block}
+.bk .when small{font-size:10px;color:#a5a59e;letter-spacing:.12em;text-transform:uppercase}
+.bk h4{font-size:14px;font-weight:700}
+.bk p{font-size:12px;color:var(--muted)}
+.pill{font-size:10px;padding:4px 10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;border:1px solid}
+.pill.ok{color:var(--ok)}
+.pill.wait{color:var(--warn)}
+.pill.off{color:var(--danger)}
+.small-btn{font-size:11px;padding:6px 10px;border:1px solid var(--line);color:var(--muted);letter-spacing:.1em;text-transform:uppercase;font-weight:600}
+.small-btn:hover{color:var(--ink);border-color:var(--ink)}
+.empty{text-align:center;color:var(--muted);padding:50px 0}
+
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:22px}
+.kpi{background:var(--panel);border:1px solid var(--line);padding:16px}
+.kpi:first-child{background:var(--ink);color:#fff;border-color:var(--ink)}
+.kpi small{color:var(--muted);font-size:10px;letter-spacing:.24em;text-transform:uppercase;font-weight:600}
+.kpi b{display:block;font-size:28px;font-weight:900;margin-top:4px;letter-spacing:-.02em}
+.agenda{margin-top:16px;background:var(--panel);border:1px solid var(--line);overflow:auto}
+.agenda table{width:100%;border-collapse:collapse;min-width:560px}
+.agenda th,.agenda td{padding:10px;border-bottom:1px solid var(--line);font-size:13px;text-align:left}
+.agenda th{color:var(--muted);font-weight:700;font-size:10px;letter-spacing:.24em;text-transform:uppercase;background:var(--panel2);position:sticky;top:0}
+.agenda td.t{color:var(--muted);width:64px;font-weight:600}
+.chip{display:block;padding:7px 9px;font-size:12px;line-height:1.35}
+.chip b{display:block;font-weight:700}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-top:18px}
+.filters button{font-size:11px;padding:8px 12px;border:1px solid var(--line);color:var(--muted);letter-spacing:.18em;text-transform:uppercase;font-weight:600;background:var(--panel)}
+.filters button.on{border-color:var(--ink);background:var(--ink);color:#fff}
+
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(120px);background:var(--ink);color:#fff;padding:13px 20px;font-size:13px;font-weight:600;transition:transform .3s;z-index:50}
+.toast.show{transform:translateX(-50%) translateY(0)}
+footer{border-top:1px solid var(--line);padding:26px 0 40px;text-align:center}
+footer img{height:54px;opacity:.9}
+
+.hright{display:flex;align-items:center;gap:14px}
+.acct{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.18em;text-transform:uppercase;font-weight:700;padding:8px 12px;border:1px solid var(--ink);color:var(--ink)}
+.acct svg{width:14px;height:14px}
+.acct.in{background:var(--ink);color:#fff}
+.auth{background:var(--panel);border:1px solid var(--line);padding:26px;max-width:440px;position:relative}
+.auth::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--ink)}
+.auth h3{font-size:18px;margin-bottom:6px}
+.auth .sub{color:var(--muted);font-size:13px;margin-bottom:18px}
+.auth label{grid-template-columns:minmax(0,1fr)}
+.phone{display:flex;border:1px solid var(--line);background:var(--panel);width:100%}
+.phone:focus-within{border-color:var(--ink)}
+.phone span{padding:13px 12px;background:var(--panel2);font-weight:700;font-size:15px;letter-spacing:0;color:var(--ink)}
+.phone input{border:none;flex:1;min-width:0;font-weight:600;letter-spacing:.06em}
+.codein{width:100%;font-size:30px !important;letter-spacing:.7em !important;text-align:center;font-weight:900;padding-left:.7em !important}
+.demo{background:var(--panel2);border-left:3px solid var(--ink);padding:10px 12px;font-size:12px;margin:12px 0 4px}
+.linkbtn{font-size:12px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.linkbtn:hover{color:var(--ink)}
+.me{display:flex;align-items:center;gap:14px;background:var(--panel);border:1px solid var(--line);padding:16px;margin-bottom:18px;max-width:520px}
+.me .avatar{width:46px;height:46px;font-size:18px;background:var(--ink)}
+.full{width:100%;margin-top:8px}
+.mbar{display:none}
+@media (max-width:760px){
+  .hero{grid-template-columns:1fr}
+  .hero .l{padding:34px 24px}
+  .hero .r{border-left:none;border-top:1px solid #262626;padding:12px 24px 24px}
+  .layout{grid-template-columns:1fr}
+  .summary,.actions{display:none}
+  .mbar{display:flex;position:fixed;left:0;right:0;bottom:0;background:var(--ink);color:#fff;padding:12px 16px calc(12px + env(safe-area-inset-bottom));gap:10px;align-items:center;z-index:30}
+  .mbar .info{flex:1;font-size:11px;color:#a5a59e}
+  .mbar .info b{display:block;color:#fff;font-size:20px;font-weight:900}
+  .mbar .cta{background:#fff;color:#0b0b0b;border-color:#fff;padding:13px 16px}
+  .mbar .cta.ghost{background:transparent;color:#fff;border-color:#444}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  nav button{padding:8px 6px;font-size:10px;letter-spacing:.1em}
+  .hright{gap:6px}
+  .acct{padding:8px 9px}
+  .acct .t{display:none}
+  .logo img{height:22px}
+  .section-title{font-size:24px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="logo"><img src="logo-mark.png" alt="BEKIM. Hair Concept"></div>
+    <div class="hright">
+      <nav>
+        <button data-view="home" class="on">Inicio</button>
+        <button data-view="mine">Mis reservas</button>
+        <button data-view="admin">Panel</button>
+      </nav>
+      <button id="acct" class="acct" onclick="go('mine')"></button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap" id="app"></main>
+<footer><img src="logo-black.png" alt="BEKIM. Hair Concept"><p class="kicker" style="margin-top:12px">Tarija · Bolivia</p></footer>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------- Datos de ejemplo ---------- */
+const SERVICES = [
+  {id:'corte', name:'Corte clásico', min:30, price:40, icon:'✂', desc:'Tijera y máquina, lavado incluido'},
+  {id:'fade', name:'Fade / Degradado', min:45, price:50, icon:'◐', desc:'Low, mid o high fade a detalle'},
+  {id:'barba', name:'Perfilado de barba', min:30, price:30, icon:'◆', desc:'Navaja, toalla caliente y aceite'},
+  {id:'combo', name:'Corte + Barba', min:60, price:70, icon:'★', desc:'El combo completo, el más pedido'},
+  {id:'nino', name:'Corte niño', min:30, price:30, icon:'●', desc:'Menores de 12 años'},
+  {id:'color', name:'Color / Mechas', min:90, price:120, icon:'◈', desc:'Platinado, mechas o tinte'}
+];
+const BARBERS = [
+  {id:'any', name:'Sin preferencia', role:'El primero disponible', rating:0, color:'#bdbdb6', ini:'?'},
+  {id:'diego', name:'Diego', role:'Fades y diseños', rating:4.9, color:'#0b0b0b', ini:'D'},
+  {id:'marco', name:'Marco', role:'Clásicos y barba', rating:4.8, color:'#3a3a3a', ini:'M'},
+  {id:'luis', name:'Luis', role:'Color y tendencias', rating:4.7, color:'#6e6e68', ini:'L'}
+];
+const OPEN = ['09:00','09:30','10:00','10:30','11:00','11:30','12:00','14:00','14:30','15:00','15:30','16:00','16:30','17:00','17:30','18:00','18:30','19:00'];
+const DAYS = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const MONTHS = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+
+/* ---------- Estado ---------- */
+const today = new Date(); today.setHours(0,0,0,0);
+const iso = d => d.toISOString().slice(0,10);
+function seedBookings(){
+  const names=['Carlos R.','Andrés M.','Jhonny P.','Mateo V.','Rodrigo S.','Fabián L.','Óscar T.','Gabriel C.','Sergio A.'];
+  const out=[]; let n=0;
+  for(let d=0; d<5; d++){
+    const day=new Date(today); day.setDate(day.getDate()+d);
+    if(day.getDay()===0) continue;
+    const count = d===0?7:4;
+    for(let i=0;i<count;i++){
+      const b=BARBERS[1+((i+d)%3)], s=SERVICES[(i*2+d)%SERVICES.length];
+      const t=OPEN[(i*3+d*2)%OPEN.length];
+      if(out.some(x=>x.date===iso(day)&&x.time===t&&x.barber===b.id)) continue;
+      out.push({id:'BK'+(1000+n++),date:iso(day),time:t,barber:b.id,service:s.id,name:names[(i+d)%names.length],phone:'7'+(1000000+i*137+d*911),status:i%4===3?'wait':'ok',mine:false});
+    }
+  }
+  return out;
+}
+let bookings;
+try{ bookings = JSON.parse(localStorage.getItem('bekim_bookings')) || seedBookings(); }catch(e){ bookings = seedBookings(); }
+const save = () => { try{ localStorage.setItem('bekim_bookings', JSON.stringify(bookings)); }catch(e){} };
+
+let view='home', step=0;
+let draft={service:null,barber:null,date:null,time:null,name:'',phone:'',note:''};
+let adminDate=iso(today), adminBarber='all';
+let lastBooking=null;
+
+/* ---------- Cuenta por número de celular ---------- */
+let users={}; try{ users=JSON.parse(localStorage.getItem('bekim_users'))||{}; }catch(e){}
+let session=null; try{ session=JSON.parse(localStorage.getItem('bekim_session')); }catch(e){}
+let auth={stage:'phone',phone:'',sent:null,name:''};
+function persist(){ try{ localStorage.setItem('bekim_users',JSON.stringify(users)); localStorage.setItem('bekim_session',JSON.stringify(session)); }catch(e){} }
+function onPhone(el){ auth.phone=el.value.replace(/\D/g,'').slice(0,8); el.value=auth.phone; }
+function sendCode(resend){
+  if(!/^[67]\d{7}$/.test(auth.phone)){ $('#aErr').textContent='Ingresa un número de 8 dígitos que empiece con 6 o 7'; return; }
+  auth.sent=String(Math.floor(1000+Math.random()*9000)); auth.stage='code'; render(false);
+  toast(resend?'Código reenviado':'Código enviado al '+auth.phone);
+  setTimeout(()=>{ const c=$('#aCode'); if(c) c.focus(); },60);
+}
+function onCode(el){ el.value=el.value.replace(/\D/g,'').slice(0,4); if(el.value.length===4) verify(el.value); }
+function verify(v){
+  const c=$('#aCode'); v=v||(c?c.value:'');
+  if(v!==auth.sent){ $('#aErr').textContent='Código incorrecto, intenta de nuevo'; if(c){c.value='';c.focus();} return; }
+  if(users[auth.phone]) return finishLogin(users[auth.phone].name,false);
+  auth.stage='name'; render(false);
+  setTimeout(()=>{ const n=$('#aName'); if(n) n.focus(); },60);
+}
+function saveName(){
+  const n=(auth.name||'').trim();
+  if(n.length<3){ $('#aErr').textContent='Escribe tu nombre y apellido'; return; }
+  users[auth.phone]={name:n,since:iso(today)}; finishLogin(n,true);
+}
+function finishLogin(name,isNew){
+  session={phone:auth.phone,name}; persist();
+  auth={stage:'phone',phone:'',sent:null,name:''};
+  toast(isNew?'Cuenta creada. ¡Bienvenido a BEKIM.!':'Hola de nuevo, '+name.split(' ')[0]);
+  render(false);
+}
+function logout(stay){ session=null; persist(); toast('Sesión cerrada'); if(stay) render(false); else go('home'); }
+function authBox(){
+  if(auth.stage==='phone') return `<div class="auth">
+    <h3>Ingresa con tu celular</h3>
+    <p class="sub">Sin contraseñas. Te enviamos un código de 4 dígitos por SMS.</p>
+    <label>Número de celular
+      <div class="phone"><span>+591</span><input id="aPhone" inputmode="numeric" maxlength="8" placeholder="71234567" value="${auth.phone}" oninput="onPhone(this)" onkeydown="if(event.key==='Enter')sendCode()"></div>
+      <span class="err" id="aErr"></span></label>
+    <button class="cta full" onclick="sendCode()">Enviar código</button>
+  </div>`;
+  if(auth.stage==='code') return `<div class="auth">
+    <h3>Escribe el código</h3>
+    <p class="sub">Lo enviamos por SMS al <b style="color:var(--ink)">+591 ${auth.phone}</b>.</p>
+    <input id="aCode" class="codein" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="····" oninput="onCode(this)">
+    <span class="err" id="aErr" style="display:block;margin-top:6px"></span>
+    <div class="demo"><b>Modo demostración:</b> tu código es <b>${auth.sent}</b></div>
+    <button class="cta full" onclick="verify()">Verificar</button>
+    <div style="display:flex;justify-content:space-between;margin-top:14px">
+      <button class="linkbtn" onclick="auth.stage='phone';render(false)">Cambiar número</button>
+      <button class="linkbtn" onclick="sendCode(true)">Reenviar código</button>
+    </div>
+  </div>`;
+  return `<div class="auth">
+    <h3>¡Bienvenido a BEKIM.!</h3>
+    <p class="sub">Es tu primera vez. ¿Cómo te llamas? Así te reconoce tu barbero.</p>
+    <label>Nombre y apellido<input id="aName" placeholder="Ej. Juan Pérez" value="${auth.name}" oninput="auth.name=this.value" onkeydown="if(event.key==='Enter')saveName()">
+      <span class="err" id="aErr"></span></label>
+    <button class="cta full" onclick="saveName()">Crear mi cuenta</button>
+  </div>`;
+}
+
+/* ---------- Helpers ---------- */
+const $ = s => document.querySelector(s);
+const svc = id => SERVICES.find(s=>s.id===id);
+const brb = id => BARBERS.find(b=>b.id===id);
+const fmtDate = s => { const d=new Date(s+'T00:00'); return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`; };
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2200); }
+function slotTaken(date,time,barberId){
+  const active=bookings.filter(b=>b.date===date&&b.time===time&&b.status!=='off');
+  if(barberId==='any') return active.length>=3;
+  return active.some(b=>b.barber===barberId);
+}
+function slotPast(date,time){
+  if(date!==iso(today)) return false;
+  const [h,m]=time.split(':').map(Number); const now=new Date();
+  return h*60+m <= now.getHours()*60+now.getMinutes();
+}
+function canNext(){
+  return [draft.service,draft.barber,draft.date&&draft.time,!!session][step];
+}
+
+/* ---------- Vistas ---------- */
+function render(scroll=true){
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.view===(view==='book'||view==='done'?'home':view)));
+  const app=$('#app');
+  if(view==='home') app.innerHTML=homeView();
+  if(view==='book') app.innerHTML=bookView();
+  if(view==='done') app.innerHTML=doneView();
+  if(view==='mine') app.innerHTML=mineView();
+  if(view==='admin') app.innerHTML=adminView();
+  const a=$('#acct');
+  a.className='acct'+(session?' in':'');
+  a.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><span class="t">${session?session.name.split(' ')[0]:'Ingresar'}</span>`;
+  if(scroll) window.scrollTo({top:0});
+}
+
+function homeView(){
+  const todayCount=bookings.filter(b=>b.date===iso(today)&&b.status!=='off').length;
+  const free=OPEN.filter(t=>!slotPast(iso(today),t)&&!slotTaken(iso(today),t,'any')).length;
+  return `
+  <section class="hero">
+    <div class="l">
+      <img src="logo-white.png" alt="BEKIM. Hair Concept — Urban Barber">
+      <div class="kicker">Abierto hoy · 9:00 – 19:30</div>
+      <p>Elige tu servicio, tu barbero y la hora que te quede. Reserva en menos de un minuto, sin filas y sin llamadas.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="cta" onclick="startBooking()">Reservar ahora</button>
+        <button class="cta ghost" onclick="go('mine')">Mis reservas</button>
+      </div>
+    </div>
+    <div class="r">
+      <div class="scissor-line">Hoy</div>
+      <div class="stat"><span>Turnos libres</span><b>${free}</b></div>
+      <div class="stat"><span>Reservas del día</span><b>${todayCount}</b></div>
+      <div class="stat" style="border:none"><span>Calificación</span><b>4.8 ★</b></div>
+    </div>
+  </section>
+  <div class="step-label">Urban Barber</div>
+  <h2 class="section-title">Servicios</h2>
+  <div class="grid" style="padding-bottom:30px">
+    ${SERVICES.map(s=>`
+      <button class="card" onclick="startBooking('${s.id}')">
+        <div class="ico">${s.icon}</div>
+        <h3>${s.name}</h3>
+        <div class="meta">${s.desc}</div>
+        <div class="price">Bs ${s.price} <span class="meta">· ${s.min} min</span></div>
+      </button>`).join('')}
+  </div>
+  <div class="step-label">El equipo</div>
+  <h2 class="section-title">Nuestros barberos</h2>
+  <div class="grid" style="padding-bottom:60px">
+    ${BARBERS.slice(1).map(b=>`
+      <div class="card barber">
+        <div class="avatar" style="background:${b.color}">${b.ini}</div>
+        <div><h3>${b.name}</h3><div class="meta">${b.role}</div><div class="stars">★★★★★ <span class="meta">${b.rating}</span></div></div>
+      </div>`).join('')}
+  </div>`;
+}
+
+function bookView(){
+  const titles=['Elige tu servicio','Elige tu barbero','Fecha y hora',session?'Confirma tu reserva':'Casi listo'];
+  let body='';
+  if(step===0) body=`<div class="grid">${SERVICES.map(s=>`
+      <button class="card ${draft.service===s.id?'sel':''}" onclick="pick('service','${s.id}')">
+        <span class="check">✓</span>
+        <div class="ico">${s.icon}</div><h3>${s.name}</h3>
+        <div class="meta">${s.desc}</div>
+        <div class="price">Bs ${s.price} <span class="meta">· ${s.min} min</span></div>
+      </button>`).join('')}</div>`;
+  if(step===1) body=`<div class="grid">${BARBERS.map(b=>`
+      <button class="card barber ${draft.barber===b.id?'sel':''}" onclick="pick('barber','${b.id}')">
+        <span class="check">✓</span>
+        <div class="avatar" style="background:${b.color};${b.id==='any'?'color:#0b0b0b':''}">${b.ini}</div>
+        <div><h3>${b.name}</h3><div class="meta">${b.role}</div>
+        ${b.rating?`<div class="stars">★★★★★ <span class="meta">${b.rating}</span></div>`:'<span class="tag">Más rápido</span>'}</div>
+      </button>`).join('')}</div>`;
+  if(step===2){
+    const ds=[]; for(let i=0;i<14;i++){const d=new Date(today);d.setDate(d.getDate()+i);ds.push(d);}
+    const groups=[['Mañana',OPEN.filter(t=>t<'13:00')],['Tarde',OPEN.filter(t=>t>='13:00')]];
+    body=`<div class="dates">${ds.map(d=>{const closed=d.getDay()===0;return `
+        <button class="date ${draft.date===iso(d)?'sel':''}" ${closed?'disabled title="Cerrado"':''} onclick="pick('date','${iso(d)}')">
+          <small>${DAYS[d.getDay()]}</small><b>${d.getDate()}</b><small>${MONTHS[d.getMonth()]}</small>
+        </button>`}).join('')}</div>
+      ${draft.date?groups.map(([g,ts])=>`
+        <div class="slots-title">${g}</div>
+        <div class="slots">${ts.map(t=>{const off=slotPast(draft.date,t)||slotTaken(draft.date,t,draft.barber);return `
+          <button class="slot ${draft.time===t?'sel':''}" ${off?'disabled':''} onclick="pick('time','${t}')">${t}</button>`}).join('')}</div>`).join('')
+        :'<p class="meta" style="margin-top:18px;color:var(--muted)">Selecciona un día para ver los horarios disponibles. Domingos cerrado.</p>'}`;
+  }
+  if(step===3) body = session ? `
+      <div class="me">
+        <div class="avatar">${session.name[0].toUpperCase()}</div>
+        <div style="flex:1"><b>${session.name}</b><div class="meta" style="color:var(--muted);font-size:13px">+591 ${session.phone}</div></div>
+        <button class="linkbtn" onclick="logout(true)">No soy yo</button>
+      </div>
+      <div class="form">
+        <label>Nota para el barbero (opcional)<textarea rows="3" placeholder="Ej. Fade bajo, dejar largo arriba" oninput="draft.note=this.value">${draft.note}</textarea></label>
+        <p style="font-size:12px;color:var(--muted)">Te enviaremos un recordatorio por WhatsApp 1 hora antes de tu cita.</p>
+      </div>` : `<p style="color:var(--muted);font-size:14px;margin:-8px 0 16px;max-width:440px">Para guardar tu reserva solo necesitamos tu número. La próxima vez entras directo.</p>${authBox()}`;
+
+  const s=svc(draft.service), b=brb(draft.barber);
+  const nextLabel = step===3?'Confirmar reserva':'Continuar';
+  return `
+  <div class="layout">
+    <div>
+      <div class="steps">${[0,1,2,3].map(i=>`<div class="${i<=step?'on':''}"></div>`).join('')}</div>
+      <div class="step-label">Paso ${step+1} de 4</div>
+      <h2 class="section-title">${titles[step]}</h2>
+      ${body}
+      <div class="actions">
+        <button class="cta ghost" onclick="back()">← ${step===0?'Inicio':'Atrás'}</button>
+        <button class="cta" ${canNext()?'':'disabled'} onclick="next()">${nextLabel}</button>
+      </div>
+    </div>
+    <aside class="summary">
+      <h3>Tu reserva</h3>
+      <div class="row"><span>Servicio</span><span>${s?s.name:'—'}</span></div>
+      <div class="row"><span>Barbero</span><span>${b?b.name:'—'}</span></div>
+      <div class="row"><span>Fecha</span><span>${draft.date?fmtDate(draft.date):'—'}</span></div>
+      <div class="row"><span>Hora</span><span>${draft.time||'—'}</span></div>
+      <div class="row"><span>Duración</span><span>${s?s.min+' min':'—'}</span></div>
+      <div class="total"><span class="meta" style="color:var(--muted)">Total</span><b>Bs ${s?s.price:0}</b></div>
+      <p style="font-size:12px;color:var(--muted);margin-top:10px">Pagas en el local: efectivo o QR.</p>
+    </aside>
+  </div>
+  <div class="mbar">
+    <button class="cta ghost" style="padding:12px 14px" onclick="back()">←</button>
+    <div class="info">${s?s.name:'Elige un servicio'}${draft.time?' · '+draft.time:''}<b>Bs ${s?s.price:0}</b></div>
+    <button class="cta" ${canNext()?'':'disabled'} style="${canNext()?'':'opacity:.4'}" onclick="next()">${step===3?'Confirmar':'Seguir'}</button>
+  </div>`;
+}
+
+function doneView(){
+  const b=lastBooking, s=svc(b.service), br=brb(b.barber);
+  return `<div class="success">
+    <div class="tick"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></div>
+    <h2 style="font-size:32px">¡Reserva confirmada!</h2>
+    <p style="color:var(--muted);margin-top:8px">Te esperamos, ${b.name.split(' ')[0]}. Llega 5 minutos antes.</p>
+    <div class="ticket">
+      <div class="meta" style="color:var(--muted);font-size:12px">CÓDIGO DE RESERVA</div>
+      <div class="code">${b.id}</div>
+      <div class="row" style="margin-top:10px"><span>Servicio</span><span>${s.name}</span></div>
+      <div class="row"><span>Barbero</span><span>${br.name}</span></div>
+      <div class="row"><span>Cuándo</span><span>${fmtDate(b.date)} · ${b.time}</span></div>
+      <div class="row" style="border:none"><span>Total</span><span style="font-weight:800">Bs ${s.price}</span></div>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+      <button class="cta" onclick="go('mine')">Ver mis reservas</button>
+      <button class="cta ghost" onclick="go('home')">Volver al inicio</button>
+    </div>
+  </div>`;
+}
+
+function mineView(){
+  if(!session) return `<div style="padding-top:28px"><div class="step-label">Cliente</div><h2 class="section-title">Mis reservas</h2>
+    <p style="color:var(--muted);font-size:14px;margin:-8px 0 16px;max-width:440px">Ingresa con tu número para ver o cancelar tus citas.</p></div>
+    <div style="padding-bottom:80px">${authBox()}</div>`;
+  const mine=bookings.filter(b=>b.phone===session.phone).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  return `<div style="padding-top:28px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap">
+    <div><div class="step-label">Hola, ${session.name.split(' ')[0]}</div><h2 class="section-title" style="margin-bottom:6px">Mis reservas</h2>
+    <p style="color:var(--muted);font-size:13px;margin-bottom:18px">+591 ${session.phone}</p></div>
+    <button class="small-btn" style="margin-bottom:18px" onclick="logout()">Cerrar sesión</button></div>
+  ${mine.length?`<div class="list" style="padding-top:0">${mine.map(b=>{const s=svc(b.service),br=brb(b.barber),d=new Date(b.date+'T00:00');return `
+    <div class="bk">
+      <div class="when"><small>${DAYS[d.getDay()]}</small><b>${d.getDate()}</b><small>${b.time}</small></div>
+      <div><h4>${s.name} con ${br.name}</h4><p>${b.id} · Bs ${s.price}</p></div>
+      <div style="display:grid;gap:6px;justify-items:end">
+        <span class="pill ${b.status}">${{ok:'Confirmada',wait:'Pendiente',off:'Cancelada'}[b.status]}</span>
+        ${b.status!=='off'?`<button class="small-btn" onclick="cancelB('${b.id}')">Cancelar</button>`:''}
+      </div>
+    </div>`}).join('')}</div>`
+  :`<div class="empty"><p>Aún no tienes reservas.</p><button class="cta" style="margin-top:16px" onclick="startBooking()">Reservar mi primer corte</button></div>`}`;
+}
+
+function adminView(){
+  const day=bookings.filter(b=>b.date===adminDate&&b.status!=='off');
+  const income=day.reduce((a,b)=>a+svc(b.service).price,0);
+  const pend=day.filter(b=>b.status==='wait').length;
+  const occ=Math.round(day.length/(OPEN.length*3)*100);
+  const ds=[]; for(let i=0;i<7;i++){const d=new Date(today);d.setDate(d.getDate()+i);ds.push(d);}
+  const cols=BARBERS.slice(1).filter(b=>adminBarber==='all'||b.id===adminBarber);
+  return `<div style="padding-top:28px"><div class="step-label">Administración</div><h2 class="section-title">Agenda de la barbería</h2></div>
+  <div class="dates">${ds.map(d=>`<button class="date ${adminDate===iso(d)?'sel':''}" ${d.getDay()===0?'disabled':''} onclick="adminDate='${iso(d)}';render()"><small>${DAYS[d.getDay()]}</small><b>${d.getDate()}</b><small>${MONTHS[d.getMonth()]}</small></button>`).join('')}</div>
+  <div class="kpis">
+    <div class="kpi"><small>Citas</small><b>${day.length}</b></div>
+    <div class="kpi"><small>Ingreso estimado</small><b>Bs ${income}</b></div>
+    <div class="kpi"><small>Por confirmar</small><b>${pend}</b></div>
+    <div class="kpi"><small>Ocupación</small><b>${occ}%</b></div>
+  </div>
+  <div class="filters">
+    <button class="${adminBarber==='all'?'on':''}" onclick="adminBarber='all';render()">Todos</button>
+    ${BARBERS.slice(1).map(b=>`<button class="${adminBarber===b.id?'on':''}" onclick="adminBarber='${b.id}';render()">${b.name}</button>`).join('')}
+  </div>
+  <div class="agenda" style="margin-bottom:80px">
+    <table><thead><tr><th>Hora</th>${cols.map(b=>`<th>${b.name}</th>`).join('')}</tr></thead>
+    <tbody>${OPEN.map(t=>`<tr><td class="t">${t}</td>${cols.map(br=>{const bk=day.find(x=>x.time===t&&x.barber===br.id);
+      if(!bk) return '<td></td>';
+      const s=svc(bk.service);
+      return `<td><span class="chip" style="background:var(--panel2);border-left:3px solid ${br.color}"><b>${bk.name}</b>${s.name} · Bs ${s.price}<br><span style="color:var(--muted)">${bk.phone}</span>
+        ${bk.status==='wait'?`<br><button class="small-btn" style="margin-top:4px;padding:3px 8px" onclick="approve('${bk.id}')">Confirmar</button>`:''}</span></td>`}).join('')}</tr>`).join('')}
+    </tbody></table>
+  </div>`;
+}
+
+/* ---------- Acciones ---------- */
+function go(v){ view=v; render(); }
+function startBooking(serviceId){
+  draft={service:serviceId||null,barber:null,date:null,time:null,note:''};
+  step=serviceId?1:0; view='book'; render();
+}
+function pick(k,v){
+  draft[k]=v;
+  if(k==='date'||k==='barber') draft.time=null;
+  if(k==='date'){ render(); return; }
+  if((k==='service'||k==='barber')){ render(); setTimeout(()=>{ if(step<2){ step++; render(); } },220); return; }
+  render();
+}
+function next(){ if(!canNext()) return; if(step===3) return confirmBooking(); step++; render(); }
+function back(){ if(step===0){ go('home'); return; } step--; render(); }
+function confirmBooking(){
+  if(!session) return;
+  let barber=draft.barber;
+  if(barber==='any'){
+    const free=BARBERS.slice(1).find(b=>!slotTaken(draft.date,draft.time,b.id));
+    barber=free.id;
+  }
+  const b={id:'BK'+Math.floor(2000+Math.random()*7999),date:draft.date,time:draft.time,barber,service:draft.service,name:session.name,phone:session.phone,note:draft.note,status:'ok',mine:true};
+  bookings.push(b); save(); lastBooking=b; view='done'; render();
+}
+function cancelB(id){ const b=bookings.find(x=>x.id===id); b.status='off'; save(); render(); toast('Reserva cancelada — el horario quedó libre'); }
+function approve(id){ const b=bookings.find(x=>x.id===id); b.status='ok'; save(); render(); toast('Cita confirmada'); }
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.view));
+render();
+</script>
+</body>
+</html>
