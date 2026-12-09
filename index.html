@@ -182,6 +182,9 @@ footer img{height:54px;opacity:.9}
 .finfo b{font-weight:600}
 .finfo a{color:var(--ink);font-weight:600;text-underline-offset:3px}
 @media (max-width:760px){.finfo{grid-template-columns:1fr 1fr}footer{padding-bottom:100px}}
+.calrow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.calrow .cta{padding:12px 16px;font-size:11px}
+.calrow svg{width:15px;height:15px}
 .mbar{display:none}
 @media (max-width:760px){
   .hero{grid-template-columns:1fr}
@@ -515,7 +518,11 @@ function doneView(){
       <a class="cta wa" href="${waLink(b)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2s.2-1.1.1-1.2-.2-.1-.4-.2z"/></svg>Enviar por WhatsApp</a>
       <button class="cta ghost" onclick="go('mine')">Ver mis reservas</button>
     </div>
-    <p style="font-size:12px;color:var(--muted);margin-top:14px">Envía tu reserva al WhatsApp de la barbería para que la tengan anotada.</p>
+    <div class="calrow">
+      <a class="cta ghost" href="${gcalLink(b)}" target="_blank" rel="noopener">${CAL_ICON}Google Calendar</a>
+      <button class="cta ghost" onclick="downloadIcs('${b.id}')">${CAL_ICON}Calendario del celular</button>
+    </div>
+    <p style="font-size:12px;color:var(--muted);margin-top:14px">Envía tu reserva al WhatsApp de la barbería y guárdala en tu calendario: te avisará 1 hora antes.</p>
   </div>`;
 }
 
@@ -534,7 +541,7 @@ function mineView(){
       <div><h4>${s.name} con ${br.name}</h4><p>${b.id} · Bs ${s.price}</p></div>
       <div style="display:grid;gap:6px;justify-items:end">
         <span class="pill ${b.status}">${{ok:'Confirmada',wait:'Pendiente',off:'Cancelada'}[b.status]}</span>
-        ${b.status!=='off'?`<div style="display:flex;gap:6px"><button class="small-btn" onclick="resched('${b.id}')">Reprogramar</button><button class="small-btn" onclick="cancelB('${b.id}')">Cancelar</button></div>`:''}
+        ${b.status!=='off'?`<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><a class="small-btn" style="text-decoration:none" href="${gcalLink(b)}" target="_blank" rel="noopener">+ Calendario</a><button class="small-btn" onclick="resched('${b.id}')">Reprogramar</button><button class="small-btn" onclick="cancelB('${b.id}')">Cancelar</button></div>`:''}
       </div>
     </div>`}).join('')}</div>`
   :`<div class="empty"><p>Aún no tienes reservas.</p><button class="cta" style="margin-top:16px" onclick="startBooking()">Reservar mi primer corte</button></div>`}`;
@@ -615,6 +622,40 @@ function resched(id){
   const b=bookings.find(x=>x.id===id);
   draft={service:b.service,barber:b.barber,date:null,time:null,note:b.note||'',reschedId:id};
   step=2; view='book'; render(); toast('Elige la nueva fecha y hora');
+}
+const CAL_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
+const LOCATION='BEKIM. Hair Concept, F78C+XPQ, Tarija, Bolivia';
+// Horas de Bolivia (UTC-4, sin horario de verano) a UTC
+function calTimes(b){
+  const [y,m,d]=b.date.split('-').map(Number), [h,mi]=b.time.split(':').map(Number);
+  const start=new Date(Date.UTC(y,m-1,d,h+4,mi)), end=new Date(start.getTime()+svc(b.service).min*60000);
+  const f=x=>x.toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+  return [f(start),f(end)];
+}
+function calText(b){
+  const s=svc(b.service), br=brb(b.barber);
+  return {title:`${s.name} con ${br.name} · BEKIM.`, details:`Código de reserva: ${b.id}\nServicio: ${s.name} (Bs ${s.price})\nBarbero: ${br.name}\nLlega 5 minutos antes.\nWhatsApp barbería: +591 57888461`};
+}
+function gcalLink(b){
+  const [st,en]=calTimes(b), t=calText(b);
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE'
+    +'&text='+encodeURIComponent(t.title)+'&dates='+st+'/'+en
+    +'&details='+encodeURIComponent(t.details)+'&location='+encodeURIComponent(LOCATION)+'&ctz=America/La_Paz';
+}
+function downloadIcs(id){
+  const b=bookings.find(x=>x.id===id), [st,en]=calTimes(b), t=calText(b);
+  const esc=v=>v.replace(/([,;])/g,'\\$1').replace(/\n/g,'\\n');
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//BEKIM//Reservas//ES','CALSCALE:GREGORIAN','METHOD:PUBLISH',
+    'BEGIN:VEVENT','UID:'+b.id+'@bekim-reservas','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z',
+    'DTSTART:'+st,'DTEND:'+en,'SUMMARY:'+esc(t.title),'DESCRIPTION:'+esc(t.details),'LOCATION:'+esc(LOCATION),
+    'BEGIN:VALARM','TRIGGER:-PT1H','ACTION:DISPLAY','DESCRIPTION:Tu cita en BEKIM. es en 1 hora','END:VALARM',
+    'END:VEVENT','END:VCALENDAR'].join('\r\n');
+  try{
+    const url=URL.createObjectURL(new Blob([ics],{type:'text/calendar;charset=utf-8'}));
+    const a=document.createElement('a'); a.href=url; a.download='cita-bekim-'+b.id+'.ics';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),2000);
+    toast('Abre el archivo para agregar la cita a tu calendario');
+  }catch(e){ window.open(gcalLink(b),'_blank'); }
 }
 function waLink(b){
   const s=svc(b.service), br=brb(b.barber);

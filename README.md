@@ -8,6 +8,7 @@ Frontend de demostración del sistema de reservas para la barbería BEKIM. Hair 
 - **Reserva en 4 pasos:** servicio → barbero (o sin preferencia) → fecha y hora → confirmación.
 - **Registro por número de celular (+591):** código de 4 dígitos, sin contraseña. La primera vez pide el nombre.
 - **Mis reservas:** el cliente ve, reprograma y cancela sus citas.
+- **Agregar al calendario:** Google Calendar o archivo .ics para el calendario del celular (iPhone/Android/Outlook), con aviso 1 hora antes.
 - **Confirmación por WhatsApp:** al reservar, un botón abre WhatsApp con los datos de la cita para enviarlos a la barbería.
 - **Panel de la barbería (con PIN):** agenda por día y por barbero, citas, ingreso estimado, ocupación y confirmación de citas pendientes.
 
