@@ -11,6 +11,8 @@
  *  - Agenda del día: cada mañana manda por correo las citas del día a cada barbero.
  *  - Barberos: el administrador los agrega/edita desde el panel de la página (hoja "Barberos").
  *  - Galería: cada barbero sube sus fotos y videos desde el panel (se guardan en Google Drive).
+ *  - Servicios y precios: el administrador los maneja desde el panel (hoja "Servicios").
+ *  - Clientes: se registran con su celular y un PIN de 4 dígitos (hoja "Clientes"; el PIN se guarda cifrado).
  *
  * Instalación: ver apps-script/INSTALAR.md
  */
@@ -27,13 +29,23 @@ const PREMIO_DESCUENTO_BS = 40;  // descuento del premio (Bs 40 = corte clásico
 const HORA_AGENDA = 7;           // hora del correo diario con la agenda (0-23)
 // ========================================================
 
-const H_RES = 'Reservas', H_BLO = 'Bloqueos', H_RSN = 'Reseñas', H_BAR = 'Barberos', H_GAL = 'Galeria';
-const COL_RES = ['id', 'fecha', 'hora', 'barbero', 'servicio', 'minutos', 'precio', 'descuento', 'cliente', 'celular', 'nota', 'estado', 'premio', 'eventId', 'actualizado'];
+const H_RES = 'Reservas', H_BLO = 'Bloqueos', H_RSN = 'Reseñas', H_BAR = 'Barberos', H_GAL = 'Galeria', H_CLI = 'Clientes', H_SRV = 'Servicios';
+const COL_RES = ['id', 'fecha', 'hora', 'barbero', 'servicio', 'servicioId', 'minutos', 'precio', 'descuento', 'cliente', 'celular', 'nota', 'estado', 'premio', 'eventId', 'actualizado'];
 const COL_BLO = ['dia', 'desde', 'hasta', 'barbero', 'motivo'];
 const COL_RSN = ['fecha', 'reserva', 'barbero', 'estrellas', 'comentario', 'nombre', 'celular', 'publicar'];
 const COL_BAR = ['id', 'nombre', 'especialidad', 'pin', 'email', 'activo', 'orden'];
 const COL_GAL = ['id', 'barbero', 'tipo', 'archivo', 'titulo', 'fecha', 'visible'];
+const COL_CLI = ['celular', 'nombre', 'pin', 'token', 'creado'];
+const COL_SRV = ['id', 'nombre', 'descripcion', 'minutos', 'precio', 'activo', 'orden'];
 const MAX_MB = 25;   // tamaño máximo por archivo subido
+// Servicios con los que arranca la hoja "Servicios" (después se cambian desde el panel).
+const SERVICIOS_INICIALES = [
+  ['corte', 'Corte clásico', 'Tijera y máquina, lavado incluido', 30, 40],
+  ['fade', 'Fade / Degradado', 'Low, mid o high fade a detalle', 45, 50],
+  ['barba', 'Perfilado de barba', 'Navaja, toalla caliente y aceite', 30, 30],
+  ['combo', 'Corte + Barba', 'El combo completo', 60, 70],
+  ['nino', 'Corte niño', 'Menores de 12 años', 30, 30]
+];
 const DIAS = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
 
 // ==================== API para la página ====================
@@ -49,6 +61,7 @@ function doGet(e) {
     blocks: bloqueos_(),
     reviews: resenasPublicas_(),
     barbers: barberos_().map(b => ({ id: b.id, name: b.nombre, role: b.especialidad })),
+    services: servicios_().map(x => ({ id: x.id, name: x.nombre, desc: x.descripcion, min: x.minutos, price: x.precio })),
     gallery: galeria_()
   };
   const phone = e && e.parameter && String(e.parameter.phone || '').replace(/\D/g, '');
@@ -62,10 +75,18 @@ function doPost(e) {
   lock.waitLock(15000);
   try {
     const d = JSON.parse(e.postData.contents);
+    if (d.action === 'cliente_estado') return json_(clienteEstado_(d));
+    if (d.action === 'registrar') return json_(registrar_(d));
+    if (d.action === 'ingresar') return json_(ingresar_(d));
+    if (d.action === 'guardar_servicio') return json_(guardarServicio_(d));
+    // Desde aquí, acciones del cliente: requieren su sesión (celular + token)
+    const phone = soloDigitos_(d.phone || (d.booking && d.booking.phone));
+    if (['crear', 'cancelar', 'reprogramar', 'resena', 'mis_reservas'].indexOf(d.action) >= 0 && !clienteValido_(phone, d.token)) return json_({ ok: false, error: 'sesion' });
     if (d.action === 'crear') return json_(crear_(limpiar_(d.booking), !!d.premio));
-    if (d.action === 'cancelar') return json_(cancelar_(String(d.id), soloDigitos_(d.phone)));
+    if (d.action === 'cancelar') return json_(cancelar_(String(d.id), phone));
     if (d.action === 'reprogramar') return json_(reprogramar_(limpiar_(d.booking)));
     if (d.action === 'resena') return json_(resena_(d));
+    if (d.action === 'mis_reservas') return json_(misReservas_(phone));
     if (d.action === 'login') return json_(login_(d));
     if (d.action === 'guardar_barbero') return json_(guardarBarbero_(d));
     if (d.action === 'subir') return json_(subir_(d));
@@ -83,6 +104,10 @@ function doPost(e) {
 
 function crear_(b, quierePremio) {
   if (!barbero_(b.barber)) return { ok: false, error: 'barbero_invalido' };
+  const sv = servicio_(b.serviceId);
+  if (!sv) return { ok: false, error: 'servicio_invalido' };
+  b.service = sv.nombre; b.min = sv.minutos; b.price = sv.precio;
+  const c = cliente_(b.phone); if (c) b.name = c.row.nombre;
   if (ocupado_(b.date, b.time, b.barber, b.min, null)) return { ok: false, error: 'ocupado' };
   let descuento = 0;
   if (quierePremio) {
@@ -90,7 +115,8 @@ function crear_(b, quierePremio) {
     descuento = Math.min(b.price, PREMIO_DESCUENTO_BS);
   }
   const ev = crearEvento_(b, descuento);
-  hoja_(H_RES, COL_RES).appendRow([b.id, "'" + b.date, "'" + b.time, b.barber, b.service, b.min, b.price, descuento,
+  if (buscar_(b.id)) return { ok: false, error: 'duplicada' };
+  hoja_(H_RES, COL_RES).appendRow([b.id, "'" + b.date, "'" + b.time, b.barber, b.service, b.serviceId, b.min, b.price, descuento,
     b.name, "'" + b.phone, b.note, 'confirmada', descuento ? 'SI' : '', ev.getId(), new Date()]);
   return { ok: true, id: b.id, descuento: descuento };
 }
@@ -109,6 +135,7 @@ function reprogramar_(b) {
   if (!f) return { ok: false, error: 'no_existe' };
   if (soloDigitos_(f.row.celular) !== b.phone) return { ok: false, error: 'no_autorizado' };
   if (!barbero_(b.barber)) return { ok: false, error: 'barbero_invalido' };
+  b.service = f.row.servicio; b.min = Number(f.row.minutos) || 30; b.price = Number(f.row.precio) || 0; b.name = f.row.cliente; b.note = b.note || f.row.nota;
   if (ocupado_(b.date, b.time, b.barber, b.min, b.id)) return { ok: false, error: 'ocupado' };
   borrarEvento_(f.row.eventId);
   const ev = crearEvento_(b, Number(f.row.descuento) || 0);
@@ -273,6 +300,7 @@ function login_(d) {
   const v = verificar_(d.rol, d.barber, d.pin);
   if (!v.ok) return v;
   const out = { ok: true, rol: d.rol };
+  if (d.rol === 'admin') out.services = servicios_(true).map(x => ({ id: x.id, name: x.nombre, desc: x.descripcion, min: x.minutos, price: x.precio, active: x.activo }));
   if (d.rol === 'admin') out.barbers = barberos_(true).map(b => ({ id: b.id, name: b.nombre, role: b.especialidad, email: b.email, hasPin: !!b.pin, active: b.activo }));
   return out;
 }
@@ -302,6 +330,102 @@ function guardarBarbero_(d) {
   if (pinB) set('pin', "'" + pinB);
   if (typeof b.active === 'boolean') set('activo', b.active ? 'SI' : 'NO');
   return { ok: true, id: b.id };
+}
+
+// ==================== Clientes (celular + PIN) ====================
+
+function sal_() {
+  const props = PropertiesService.getScriptProperties();
+  let s = props.getProperty('SAL');
+  if (!s) { s = Utilities.getUuid(); props.setProperty('SAL', s); }
+  return s;
+}
+function hash_(phone, pin) {
+  const raw = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, sal_() + '|' + phone + '|' + pin);
+  return raw.map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('');
+}
+function cliente_(phone) {
+  const filas = filas_(H_CLI, COL_CLI);
+  const i = filas.findIndex(r => soloDigitos_(r.celular) === phone);
+  return i < 0 ? null : { index: i + 2, row: filas[i] };
+}
+function clienteValido_(phone, token) {
+  if (!phone || !token) return false;
+  const c = cliente_(phone);
+  return !!c && !!c.row.token && c.row.token === String(token);
+}
+function celularValido_(phone) { return /^[67]\d{7}$/.test(phone); }
+function clienteEstado_(d) {
+  const phone = soloDigitos_(d.phone);
+  if (!celularValido_(phone)) return { ok: false, error: 'celular_invalido' };
+  return { ok: true, existe: !!cliente_(phone) };
+}
+function registrar_(d) {
+  const phone = soloDigitos_(d.phone), pin = soloDigitos_(d.pin), nombre = String(d.name || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+  if (!celularValido_(phone)) return { ok: false, error: 'celular_invalido' };
+  if (!/^\d{4}$/.test(pin)) return { ok: false, error: 'pin_invalido' };
+  if (nombre.length < 3) return { ok: false, error: 'nombre_invalido' };
+  if (cliente_(phone)) return { ok: false, error: 'ya_existe' };
+  const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  hoja_(H_CLI, COL_CLI).appendRow(["'" + phone, nombre, hash_(phone, pin), token, new Date()]);
+  return { ok: true, token: token, name: nombre };
+}
+function ingresar_(d) {
+  const phone = soloDigitos_(d.phone), pin = soloDigitos_(d.pin);
+  const cache = CacheService.getScriptCache(), clave = 'cli_' + phone;
+  const fallos = Number(cache.get(clave) || 0);
+  if (fallos >= 6) return { ok: false, error: 'bloqueado' };
+  const c = cliente_(phone);
+  if (!c) return { ok: false, error: 'no_existe' };
+  if (c.row.pin !== hash_(phone, pin)) { cache.put(clave, String(fallos + 1), 900); return { ok: false, error: 'pin_incorrecto' }; }
+  cache.remove(clave);
+  let token = c.row.token;
+  if (!token) { token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, ''); hoja_(H_CLI, COL_CLI).getRange(c.index, COL_CLI.indexOf('token') + 1).setValue(token); }
+  return { ok: true, token: token, name: c.row.nombre };
+}
+/** Citas del cliente (para "Mis reservas" en cualquier celular). */
+function misReservas_(phone) {
+  const calificadas = filas_(H_RSN, COL_RSN).map(r => r.reserva);
+  const lista = filas_(H_RES, COL_RES).filter(r => soloDigitos_(r.celular) === phone).slice(-40)
+    .map(r => ({ id: r.id, date: r.fecha, time: r.hora, barber: r.barbero, service: r.servicioId || r.servicio, serviceName: r.servicio,
+      min: Number(r.minutos) || 30, price: Number(r.precio) || 0, descuento: Number(r.descuento) || 0, premio: r.premio === 'SI',
+      note: r.nota, status: r.estado === 'cancelada' ? 'off' : 'ok', noShow: r.estado === 'no_vino', rated: calificadas.indexOf(r.id) >= 0 }));
+  return { ok: true, reservas: lista };
+}
+
+// ==================== Servicios (los maneja el administrador) ====================
+
+function servicios_(incluirInactivos) {
+  return filas_(H_SRV, COL_SRV)
+    .filter(r => r.id && (incluirInactivos || String(r.activo).toUpperCase() !== 'NO'))
+    .sort((a, b) => (Number(a.orden) || 99) - (Number(b.orden) || 99))
+    .map(r => ({ id: r.id, nombre: r.nombre, descripcion: r.descripcion, minutos: Number(r.minutos) || 30, precio: Number(r.precio) || 0, activo: String(r.activo).toUpperCase() !== 'NO' }));
+}
+function servicio_(id) { return servicios_().find(x => x.id === String(id || '')) || null; }
+function guardarServicio_(d) {
+  const v = verificar_('admin', '', d.pin);
+  if (!v.ok) return v;
+  const x = d.service || {};
+  const nombre = String(x.name || '').trim().slice(0, 40);
+  const min = Math.round(Number(x.min));
+  const precio = Math.round(Number(x.price));
+  if (nombre.length < 2) return { ok: false, error: 'nombre_invalido' };
+  if (!(min >= 10 && min <= 240)) return { ok: false, error: 'minutos_invalidos' };
+  if (!(precio >= 0 && precio <= 5000)) return { ok: false, error: 'precio_invalido' };
+  const desc = String(x.desc || '').trim().slice(0, 80);
+  const sh = hoja_(H_SRV, COL_SRV), filas = filas_(H_SRV, COL_SRV);
+  const i = x.id ? filas.findIndex(r => r.id === x.id) : -1;
+  if (i < 0) {
+    const base = nombre.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '').slice(0, 12) || 'servicio';
+    let id = base, n = 2;
+    while (filas.some(r => r.id === id)) id = base + n++;
+    sh.appendRow([id, nombre, desc, min, precio, 'SI', filas.length + 1]);
+    return { ok: true, id: id };
+  }
+  const fila = i + 2, set = (c, val) => sh.getRange(fila, COL_SRV.indexOf(c) + 1).setValue(val);
+  set('nombre', nombre); set('descripcion', desc); set('minutos', min); set('precio', precio);
+  if (typeof x.active === 'boolean') set('activo', x.active ? 'SI' : 'NO');
+  return { ok: true, id: x.id };
 }
 
 // ==================== Galería (cada barbero sube lo suyo) ====================
@@ -364,7 +488,7 @@ function agendaPanel_(d) {
   const fecha = /^\d{4}-\d{2}-\d{2}$/.test(String(d.fecha)) ? String(d.fecha) : hoy_();
   const citas = filas_(H_RES, COL_RES)
     .filter(r => r.fecha === fecha && r.estado !== 'cancelada' && (esAdmin || r.barbero === String(d.barber)))
-    .map(r => ({ id: r.id, date: r.fecha, time: r.hora, barber: r.barbero, service: r.servicio, min: Number(r.minutos) || 30,
+    .map(r => ({ id: r.id, date: r.fecha, time: r.hora, barber: r.barbero, service: r.servicioId || r.servicio, serviceName: r.servicio, min: Number(r.minutos) || 30,
       price: Number(r.precio) || 0, descuento: Number(r.descuento) || 0, name: r.cliente, phone: soloDigitos_(r.celular), note: r.nota, estado: r.estado }));
   return { ok: true, citas: citas };
 }
@@ -418,6 +542,8 @@ function hoja_(nombre, columnas) {
     if (nombre === H_RSN) sh.getRange('H1').setNote('Pon NO para que la reseña no se muestre en la página.');
     if (nombre === H_BAR) sh.getRange('A1').setNote('Los barberos se manejan desde el panel de la página (entrando con el PIN de administrador).');
     if (nombre === H_GAL) sh.getRange('G1').setNote('Pon NO para ocultar una foto o video de la página.');
+    if (nombre === H_CLI) sh.getRange('A1').setNote('Si un cliente olvidó su PIN, borra su fila: se vuelve a registrar con el mismo celular y conserva sus citas y sellos.');
+    if (nombre === H_SRV) sh.getRange('A1').setNote('Los servicios y precios se manejan desde el panel de la página (administrador).');
     if (nombre === H_RES) sh.getRange('L1').setNote('confirmada, atendida, cancelada o no_vino. "no_vino" no suma sello de fidelidad y libera el horario.');
   }
   return sh;
@@ -446,7 +572,7 @@ function limpiar_(b) {
   const t = (v, n) => String(v == null ? '' : v).slice(0, n);
   const out = {
     id: t(b.id, 20), date: t(b.date, 10), time: t(b.time, 5), barber: t(b.barber, 20),
-    service: t(b.service, 60), min: Math.min(240, Math.max(15, Number(b.min) || 30)), price: Number(b.price) || 0,
+    service: t(b.service, 60), serviceId: t(b.serviceId, 20), min: Math.min(240, Math.max(15, Number(b.min) || 30)), price: Number(b.price) || 0,
     name: t(b.name, 60), phone: soloDigitos_(t(b.phone, 12)), note: t(b.note, 200)
   };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(out.date) || !/^\d{2}:\d{2}$/.test(out.time)) throw new Error('fecha_invalida');
@@ -462,7 +588,9 @@ function json_(obj) {
 /** Ejecútala UNA vez desde el editor: crea las hojas, pide permisos y programa el correo diario. */
 function configurar() {
   if (!/^\d{4,8}$/.test(ADMIN_PIN)) throw new Error('Primero pon un PIN de administrador (4 a 8 números) en ADMIN_PIN, arriba del todo.');
-  hoja_(H_RES, COL_RES); hoja_(H_BLO, COL_BLO); hoja_(H_RSN, COL_RSN); hoja_(H_BAR, COL_BAR); hoja_(H_GAL, COL_GAL);
+  hoja_(H_RES, COL_RES); hoja_(H_BLO, COL_BLO); hoja_(H_RSN, COL_RSN); hoja_(H_BAR, COL_BAR); hoja_(H_GAL, COL_GAL); hoja_(H_CLI, COL_CLI);
+  if (!filas_(H_SRV, COL_SRV).length) SERVICIOS_INICIALES.forEach((x, i) => hoja_(H_SRV, COL_SRV).appendRow([x[0], x[1], x[2], x[3], x[4], 'SI', i + 1]));
+  sal_();
   carpeta_();
   ScriptApp.getProjectTriggers()
     .filter(t => t.getHandlerFunction() === 'enviarAgendaDiaria')

@@ -324,7 +324,9 @@ input[type=file]{padding:10px;font-size:13px}
 
 <script>
 /* ---------- Datos de ejemplo ---------- */
-const SERVICES = [
+/* Servicios y precios: en modo real los maneja el administrador desde el Panel (hoja "Servicios"). */
+const ICONS=['✂','◐','◆','★','●','◈','▲','■'];
+const DEFAULT_SERVICES = [
   {id:'corte', name:'Corte clásico', min:30, price:40, icon:'✂', desc:'Tijera y máquina, lavado incluido'},
   {id:'fade', name:'Fade / Degradado', min:45, price:50, icon:'◐', desc:'Low, mid o high fade a detalle'},
   {id:'barba', name:'Perfilado de barba', min:30, price:30, icon:'◆', desc:'Navaja, toalla caliente y aceite'},
@@ -332,6 +334,8 @@ const SERVICES = [
   {id:'nino', name:'Corte niño', min:30, price:30, icon:'●', desc:'Menores de 12 años'},
   {id:'color', name:'Color / Mechas', min:90, price:120, icon:'◈', desc:'Platinado, mechas o tinte'}
 ];
+let SERVICES=[];
+function setServices(list){ SERVICES=(list||[]).filter(x=>x.active!==false).map((x,i)=>({id:x.id,name:x.name,desc:x.desc||'',min:Number(x.min)||30,price:Number(x.price)||0,icon:ICONS[i%ICONS.length]})); }
 /* Barberos: en modo real los maneja el administrador desde el Panel (hoja "Barberos").
    En modo demo se guardan en este navegador; PIN de ejemplo: Diego 1111, Marco 2222, Luis 3333. */
 const ANY={id:'any', name:'Sin preferencia', role:'El primero disponible', color:'#bdbdb6', ini:'?'};
@@ -381,6 +385,10 @@ let demoBarbers=DEMO_BARBERS; try{ demoBarbers=JSON.parse(localStorage.getItem('
 const saveDemoBarbers=()=>{ try{ localStorage.setItem('bekim_barbers',JSON.stringify(demoBarbers)); }catch(e){} };
 let cachedBarbers=null; try{ cachedBarbers=JSON.parse(localStorage.getItem('bekim_barbers_remote')); }catch(e){}
 setBarbers(APPS_SCRIPT_URL?(cachedBarbers||[]):demoBarbers);
+let demoServices=DEFAULT_SERVICES; try{ demoServices=JSON.parse(localStorage.getItem('bekim_services'))||DEFAULT_SERVICES; }catch(e){}
+const saveDemoServices=()=>{ try{ localStorage.setItem('bekim_services',JSON.stringify(demoServices)); }catch(e){} };
+let cachedServices=null; try{ cachedServices=JSON.parse(localStorage.getItem('bekim_services_remote')); }catch(e){}
+setServices(APPS_SCRIPT_URL?(cachedServices||[]):demoServices);
 const today = new Date(); today.setHours(0,0,0,0);
 const iso = d => d.toISOString().slice(0,10);
 function seedBookings(){
@@ -408,76 +416,128 @@ let draft={service:null,barber:null,date:null,time:null,name:'',phone:'',note:''
 let adminDate=iso(today), adminBarber='all';
 let lastBooking=null, wasResched=false;
 let panel=null; try{ panel=JSON.parse(sessionStorage.getItem('bekim_panel')); }catch(e){}   // {rol:'admin'|'barbero', barber, pin}
-let panelTab='agenda', panelCitas={}, adminBarbers=null, panelLogin={rol:'admin',barber:null};
+let panelTab='agenda', panelCitas={}, adminBarbers=null, adminServices=null, panelLogin={rol:'admin',barber:null};
 
 /* ---------- Cuenta por número de celular ---------- */
 let users={}; try{ users=JSON.parse(localStorage.getItem('bekim_users'))||{}; }catch(e){}
 let session=null; try{ session=JSON.parse(localStorage.getItem('bekim_session')); }catch(e){}
-let auth={stage:'phone',phone:'',sent:null,name:''};
+let auth={stage:'phone',phone:'',name:'',busy:false};
 function persist(){ try{ localStorage.setItem('bekim_users',JSON.stringify(users)); localStorage.setItem('bekim_session',JSON.stringify(session)); }catch(e){} }
 function onPhone(el){ auth.phone=el.value.replace(/\D/g,'').slice(0,8); el.value=auth.phone; }
-function sendCode(resend){
-  if(!/^[67]\d{7}$/.test(auth.phone)){ $('#aErr').textContent='Ingresa un número de 8 dígitos que empiece con 6 o 7'; return; }
-  auth.sent=String(Math.floor(1000+Math.random()*9000)); auth.stage='code'; render(false);
-  toast(resend?'Código reenviado':'Código enviado al '+auth.phone);
-  setTimeout(()=>{ const c=$('#aCode'); if(c) c.focus(); },60);
+const authErr=m=>{ const e=$('#aErr'); if(e) e.textContent=m; };
+function authBusy(on,label){ auth.busy=on; const b=$('#aBtn'); if(b){ b.disabled=on; if(label) b.textContent=label; } }
+/* Paso 1: celular → ¿ya tiene cuenta? */
+async function checkPhone(){
+  if(auth.busy) return;
+  if(!/^[67]\d{7}$/.test(auth.phone)) return authErr('Ingresa un número de 8 dígitos que empiece con 6 o 7');
+  let existe;
+  if(APPS_SCRIPT_URL){
+    authBusy(true,'Revisando…');
+    const r=await api('cliente_estado',{phone:auth.phone});
+    authBusy(false,'Continuar');
+    if(!r.ok) return authErr(r.error==='red'?'Sin conexión. Intenta de nuevo.':'Revisa el número');
+    existe=r.existe;
+  } else existe=!!users[auth.phone];
+  auth.stage=existe?'pin':'new'; render(false);
+  setTimeout(()=>{ const f=$(existe?'#aPin':'#aName'); if(f) f.focus(); },60);
 }
-function onCode(el){ el.value=el.value.replace(/\D/g,'').slice(0,4); if(el.value.length===4) verify(el.value); }
-function verify(v){
-  const c=$('#aCode'); v=v||(c?c.value:'');
-  if(v!==auth.sent){ $('#aErr').textContent='Código incorrecto, intenta de nuevo'; if(c){c.value='';c.focus();} return; }
-  if(users[auth.phone]) return finishLogin(users[auth.phone].name,false);
-  auth.stage='name'; render(false);
-  setTimeout(()=>{ const n=$('#aName'); if(n) n.focus(); },60);
+/* Paso 2a: ya tiene cuenta → su PIN */
+async function loginPin(){
+  if(auth.busy) return;
+  const pin=($('#aPin').value||'').trim();
+  if(!/^\d{4}$/.test(pin)) return authErr('Tu PIN tiene 4 números');
+  if(APPS_SCRIPT_URL){
+    authBusy(true,'Entrando…');
+    const r=await api('ingresar',{phone:auth.phone,pin});
+    authBusy(false,'Entrar');
+    if(!r.ok){ $('#aPin').value=''; return authErr(r.error==='bloqueado'?'Demasiados intentos. Espera 15 minutos o escríbenos por WhatsApp.':r.error==='red'?'Sin conexión. Intenta de nuevo.':'PIN incorrecto'); }
+    finishLogin(r.name,false,r.token);
+  } else {
+    const u=users[auth.phone];
+    if(!u||u.pin!==pin){ $('#aPin').value=''; return authErr('PIN incorrecto'); }
+    finishLogin(u.name,false,'demo');
+  }
 }
-function saveName(){
-  const n=(auth.name||'').trim();
-  if(n.length<3){ $('#aErr').textContent='Escribe tu nombre y apellido'; return; }
-  users[auth.phone]={name:n,since:iso(today)}; finishLogin(n,true);
+/* Paso 2b: primera vez → nombre + PIN nuevo */
+async function registerNew(){
+  if(auth.busy) return;
+  const name=($('#aName').value||'').trim().replace(/\s+/g,' '), pin=($('#aPin').value||'').trim(), pin2=($('#aPin2').value||'').trim();
+  if(name.length<3) return authErr('Escribe tu nombre y apellido');
+  if(!/^\d{4}$/.test(pin)) return authErr('Crea un PIN de 4 números');
+  if(pin!==pin2) return authErr('Los dos PIN no coinciden');
+  if(APPS_SCRIPT_URL){
+    authBusy(true,'Creando tu cuenta…');
+    const r=await api('registrar',{phone:auth.phone,name,pin});
+    authBusy(false,'Crear mi cuenta');
+    if(!r.ok){ if(r.error==='ya_existe'){ auth.stage='pin'; render(false); return; } return authErr(r.error==='red'?'Sin conexión. Intenta de nuevo.':'No se pudo crear la cuenta. Revisa los datos.'); }
+    finishLogin(r.name,true,r.token);
+  } else {
+    users[auth.phone]={name,pin,since:iso(today)}; finishLogin(name,true,'demo');
+  }
 }
-function finishLogin(name,isNew){
-  session={phone:auth.phone,name}; persist();
-  seedHistory(session.phone,name); loadRemote();
-  auth={stage:'phone',phone:'',sent:null,name:''};
+function finishLogin(name,isNew,token){
+  session={phone:auth.phone,name,token}; persist();
+  auth={stage:'phone',phone:'',name:'',busy:false};
   toast(isNew?'Cuenta creada. ¡Bienvenido a BEKIM.!':'Hola de nuevo, '+name.split(' ')[0]);
+  seedHistory(session.phone,name); syncMine(); loadRemote();
   render(false);
 }
 function logout(stay){ session=null; persist(); toast('Sesión cerrada'); if(stay) render(false); else go('home'); }
+/* La sesión venció o el PIN se reinició: pedir que vuelva a entrar */
+function sessionExpired(r){
+  if(r&&!r.ok&&r.error==='sesion'){ session=null; persist(); toast('Por seguridad, vuelve a ingresar con tu PIN'); render(false); return true; }
+  return false;
+}
+/* Trae las citas del cliente desde Google (sirve en cualquier celular) */
+async function syncMine(){
+  if(!APPS_SCRIPT_URL||!session) return;
+  const r=await api('mis_reservas',{phone:session.phone,token:session.token});
+  if(sessionExpired(r)||!r.ok) return;
+  const other=bookings.filter(b=>b.phone!==session.phone);
+  bookings=other.concat(r.reservas.map(x=>Object.assign(x,{phone:session.phone,name:session.name,mine:true,rated:x.rated?5:0})));
+  save(); if(view==='mine'||view==='home') render(false);
+}
+function forgotLink(){
+  const msg=`Hola BEKIM., olvidé mi PIN de reservas. Mi número es ${auth.phone}.`;
+  return `https://wa.me/${BARBERIA_WA}?text=${encodeURIComponent(msg)}`;
+}
 function authBox(){
   if(auth.stage==='phone') return `<div class="auth">
     <h3>Ingresa con tu celular</h3>
-    <p class="sub">Sin contraseñas. Te enviamos un código de 4 dígitos por SMS.</p>
+    <p class="sub">Tu número es tu cuenta: ahí se guardan tus citas y tus sellos.</p>
     <label>Número de celular
-      <div class="phone"><span>+591</span><input id="aPhone" inputmode="numeric" maxlength="8" placeholder="71234567" value="${auth.phone}" oninput="onPhone(this)" onkeydown="if(event.key==='Enter')sendCode()"></div>
+      <div class="phone"><span>+591</span><input id="aPhone" inputmode="numeric" maxlength="8" placeholder="71234567" value="${auth.phone}" oninput="onPhone(this)" onkeydown="if(event.key==='Enter')checkPhone()"></div>
       <span class="err" id="aErr"></span></label>
-    <button class="cta full" onclick="sendCode()">Enviar código</button>
+    <button class="cta full" id="aBtn" onclick="checkPhone()">Continuar</button>
   </div>`;
-  if(auth.stage==='code') return `<div class="auth">
-    <h3>Escribe el código</h3>
-    <p class="sub">Lo enviamos por SMS al <b style="color:var(--ink)">+591 ${auth.phone}</b>.</p>
-    <input id="aCode" class="codein" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="····" oninput="onCode(this)">
+  if(auth.stage==='pin') return `<div class="auth">
+    <h3>Escribe tu PIN</h3>
+    <p class="sub">El PIN de 4 números que creaste para <b style="color:var(--ink)">+591 ${auth.phone}</b>.</p>
+    <input id="aPin" class="codein" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password" placeholder="····" oninput="this.value=this.value.replace(/\D/g,'');if(this.value.length===4)loginPin()">
     <span class="err" id="aErr" style="display:block;margin-top:6px"></span>
-    <div class="demo"><b>Modo demostración:</b> tu código es <b>${auth.sent}</b></div>
-    <button class="cta full" onclick="verify()">Verificar</button>
-    <div style="display:flex;justify-content:space-between;margin-top:14px">
+    <button class="cta full" id="aBtn" onclick="loginPin()">Entrar</button>
+    <div style="display:flex;justify-content:space-between;margin-top:14px;gap:10px;flex-wrap:wrap">
       <button class="linkbtn" onclick="auth.stage='phone';render(false)">Cambiar número</button>
-      <button class="linkbtn" onclick="sendCode(true)">Reenviar código</button>
+      <a class="linkbtn" href="${forgotLink()}" target="_blank" rel="noopener">Olvidé mi PIN</a>
     </div>
   </div>`;
   return `<div class="auth">
     <h3>¡Bienvenido a BEKIM.!</h3>
-    <p class="sub">Es tu primera vez. ¿Cómo te llamas? Así te reconoce tu barbero.</p>
-    <label>Nombre y apellido<input id="aName" placeholder="Ej. Juan Pérez" value="${auth.name}" oninput="auth.name=this.value" onkeydown="if(event.key==='Enter')saveName()">
-      <span class="err" id="aErr"></span></label>
-    <button class="cta full" onclick="saveName()">Crear mi cuenta</button>
+    <p class="sub">Es tu primera vez con el <b style="color:var(--ink)">+591 ${auth.phone}</b>. Crea tu cuenta en 10 segundos.</p>
+    <label>Nombre y apellido<input id="aName" placeholder="Ej. Juan Pérez" maxlength="60" value="${esc(auth.name)}" oninput="auth.name=this.value"></label>
+    <label style="margin-top:12px">Crea un PIN de 4 números<input id="aPin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="····" oninput="this.value=this.value.replace(/\D/g,'')"></label>
+    <label style="margin-top:12px">Repite tu PIN<input id="aPin2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="····" oninput="this.value=this.value.replace(/\D/g,'')" onkeydown="if(event.key==='Enter')registerNew()"></label>
+    <span class="err" id="aErr" style="display:block;margin-top:6px"></span>
+    <button class="cta full" id="aBtn" onclick="registerNew()">Crear mi cuenta</button>
+    <p style="font-size:11px;color:var(--muted);margin-top:10px">Con tu PIN entras desde cualquier celular. <button class="linkbtn" style="font-size:11px" onclick="auth.stage='phone';render(false)">Cambiar número</button></p>
   </div>`;
 }
 
 /* ---------- Helpers ---------- */
 const $ = s => document.querySelector(s);
-const svc = id => SERVICES.find(s=>s.id===id);
+const svc = id => SERVICES.find(s=>s.id===id) || null;
 const brb = id => BARBERS.find(b=>b.id===id) || (id&&id!=='any'?{id,name:'Barbero',role:'',color:'#9a9a93',ini:'·'}:null);
-const svcInfo = b => svc(b.service) || {name:b.service, price:b.price||0, min:b.min||30};
+const svcInfo = b => svc(b.service) || {name:b.serviceName||b.service||'Servicio', price:b.price||0, min:b.min||30, icon:'✂'};
 const fmtDate = s => { const d=new Date(s+'T00:00'); return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`; };
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2200); }
 /* ---------- Conexión con Google (Apps Script) ---------- */
@@ -492,6 +552,7 @@ function loadRemote(){
     if(!d||!d.ok) return;
     remoteTaken=d.taken||[]; remoteBlocks=d.blocks||[]; remoteReviews=d.reviews||[]; remoteLoyalty=d.loyalty||null;
     remoteGallery=d.gallery||[];
+    if(d.services){ setServices(d.services); try{ localStorage.setItem('bekim_services_remote',JSON.stringify(d.services)); }catch(e){} }
     if(d.barbers){ setBarbers(d.barbers); try{ localStorage.setItem('bekim_barbers_remote',JSON.stringify(d.barbers)); }catch(e){} }
     if(view!=='book'||step===2) render(false);
   }).catch(()=>{});
@@ -501,8 +562,8 @@ function api(action,data){
     .then(r=>r.json()).catch(()=>({ok:false,error:'red'}));
 }
 function toRemote(b){
-  const s=svc(b.service);
-  return {id:b.id,date:b.date,time:b.time,barber:b.barber,service:s.name,min:s.min,price:s.price,name:b.name,phone:b.phone,note:b.note||''};
+  const s=svcInfo(b);
+  return {id:b.id,date:b.date,time:b.time,barber:b.barber,serviceId:b.service,service:s.name,min:s.min,price:s.price,name:b.name,phone:b.phone,note:b.note||''};
 }
 
 /* ---------- Disponibilidad: citas + bloqueos ---------- */
@@ -521,7 +582,7 @@ function dayClosed(date){
 function barberBusy(date,time,barberId,min,ignoreId){
   const a=toMin(time), b=a+(min||30);
   const ov=(s,len)=>toMin(s)<b&&a<toMin(s)+len;
-  if(bookings.some(x=>x.id!==ignoreId&&x.date===date&&x.barber===barberId&&x.status!=='off'&&ov(x.time,svc(x.service).min))) return true;
+  if(bookings.some(x=>x.id!==ignoreId&&x.date===date&&x.barber===barberId&&x.status!=='off'&&ov(x.time,svcInfo(x).min))) return true;
   if(remoteTaken.some(r=>r.id!==ignoreId&&r.date===date&&r.barber===barberId&&ov(r.time,r.min||30))) return true;
   return blocks().some(x=>blockApplies(x,date,barberId)&&toMin(x.desde)<b&&a<toMin(x.hasta));
 }
@@ -612,13 +673,14 @@ function render(scroll=true){
 }
 
 function homeView(){
-  const todayCount=bookings.filter(b=>b.date===iso(today)&&b.status!=='off').length;
+  const todayCount=APPS_SCRIPT_URL?remoteTaken.filter(r=>r.date===iso(today)).length:bookings.filter(b=>b.date===iso(today)&&b.status!=='off').length;
+  const closedToday=dayClosed(iso(today));
   const free=OPEN.filter(t=>!slotPast(iso(today),t)&&!slotTaken(iso(today),t,'any')).length;
   return `
   <section class="hero">
     <div class="l">
       <img src="logo-white.png" alt="BEKIM. Hair Concept — Urban Barber">
-      <div class="kicker">Abierto hoy · 9:00 – 21:00</div>
+      <div class="kicker">${closedToday?'Hoy cerrado · reserva para otro día':'Abierto hoy · '+OPEN[0]+' – '+HORA_CIERRE}</div>
       <p style="color:#fff;font-weight:700;font-size:17px;margin-bottom:8px">No es solo un corte, sino una experiencia.</p>
       <p>Elige tu servicio, tu barbero y la hora que te quede. Reserva en menos de un minuto, sin filas y sin llamadas.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
@@ -628,7 +690,7 @@ function homeView(){
     </div>
     <div class="r">
       <div class="scissor-line">Hoy</div>
-      <div class="stat"><span>Turnos libres</span><b>${free}</b></div>
+      <div class="stat"><span>Turnos libres</span><b>${closedToday?0:free}</b></div>
       <div class="stat"><span>Reservas del día</span><b>${todayCount}</b></div>
       <div class="stat" style="border:none"><span>Calificación</span><b>${ratingOf()?ratingOf().avg+' ★':'—'}</b></div>
     </div>
@@ -737,7 +799,7 @@ function bookView(){
 }
 
 function doneView(){
-  const b=lastBooking, s=svc(b.service), br=brb(b.barber);
+  const b=lastBooking, s=svcInfo(b), br=brb(b.barber);
   return `<div class="success">
     <div class="tick"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></div>
     <h2 style="font-size:32px">${wasResched?'¡Cita reprogramada!':'¡Reserva confirmada!'}</h2>
@@ -771,7 +833,7 @@ function mineView(){
   const all=bookings.filter(b=>b.phone===session.phone);
   const next=all.filter(b=>!isPast(b)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
   const hist=all.filter(b=>isPast(b)).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).slice(0,8);
-  const card=(b,past)=>{const s=svc(b.service),br=brb(b.barber),d=new Date(b.date+'T00:00');
+  const card=(b,past)=>{const s=svcInfo(b),br=brb(b.barber),d=new Date(b.date+'T00:00');
     const pill=b.status==='off'?'<span class="pill off">Cancelada</span>':past?'<span class="pill ok">Atendida</span>':`<span class="pill ${b.status}">${{ok:'Confirmada',wait:'Pendiente'}[b.status]}</span>`;
     let actions='';
     if(!past&&b.status!=='off') actions=`<a class="small-btn" style="text-decoration:none" href="${gcalLink(b)}" target="_blank" rel="noopener">+ Calendario</a><button class="small-btn" onclick="resched('${b.id}')">Reprogramar</button><button class="small-btn" onclick="cancelB('${b.id}')">Cancelar</button>`;
@@ -806,7 +868,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); });
 /* ---------- Calificar una cita ---------- */
 let rateState={id:null,stars:0};
 function openRate(id){
-  const b=bookings.find(x=>x.id===id), s=svc(b.service), br=brb(b.barber);
+  const b=bookings.find(x=>x.id===id), s=svcInfo(b), br=brb(b.barber);
   rateState={id,stars:0};
   openModal(`<div class="step-label">Tu opinión</div><h3 style="font-size:20px;margin:6px 0 4px">¿Qué tal tu ${esc(s.name.toLowerCase())} con ${br.name}?</h3>
     <p class="sub" style="color:var(--muted);font-size:13px">${fmtDate(b.date)} · ${b.time}</p>
@@ -823,7 +885,8 @@ async function sendRate(){
   const p=session.name.trim().split(/\s+/), name=p[0]+(p[1]?' '+p[1][0]+'.':'');
   if(APPS_SCRIPT_URL){
     $('#rSend').textContent='Enviando…'; $('#rSend').disabled=true;
-    const r=await api('resena',{id:b.id,phone:session.phone,stars:rateState.stars,text});
+    const r=await api('resena',{id:b.id,phone:session.phone,token:session.token,stars:rateState.stars,text});
+    if(sessionExpired(r)){ closeModal(); return; }
     if(!r.ok&&r.error!=='ya_calificada'){ $('#rErr').textContent='No se pudo enviar. Intenta de nuevo'; $('#rSend').textContent='Enviar calificación'; $('#rSend').disabled=false; return; }
     loadRemote();
   } else {
@@ -956,12 +1019,12 @@ async function panelEnter(){
     const r=await api('login',{rol,barber,pin});
     $('#pinBtn').textContent='Entrar'; $('#pinBtn').disabled=false;
     if(!r.ok) return err(r.error==='bloqueado'?'Demasiados intentos. Espera 15 minutos.':r.error==='red'?'Sin conexión. Intenta de nuevo.':'PIN incorrecto');
-    if(rol==='admin') adminBarbers=r.barbers||[];
+    if(rol==='admin'){ adminBarbers=r.barbers||[]; adminServices=r.services||[]; }
   }
   panel={rol,barber,pin}; savePanel(); panelTab='agenda'; panelCitas={};
   toast(rol==='admin'?'Hola, administrador':'Hola, '+brb(barber).name); render();
 }
-function lockPanel(){ panel=null; savePanel(); adminBarbers=null; panelCitas={}; go('home'); }
+function lockPanel(){ panel=null; savePanel(); adminBarbers=null; adminServices=null; panelCitas={}; go('home'); }
 function panelExpired(r){
   if(r&&!r.ok&&(r.error==='pin_incorrecto'||r.error==='bloqueado')){ toast('Vuelve a ingresar tu PIN'); panel=null; savePanel(); render(); return true; }
   return false;
@@ -970,9 +1033,9 @@ function panelExpired(r){
 function adminView(){
   if(!panel) return panelLoginView();
   if(panel.rol==='barbero'&&!BARBERS.some(b=>b.id===panel.barber)){ panel=null; savePanel(); return panelLoginView(); }
-  const tabs=isAdmin()?[['agenda','Agenda'],['barberos','Barberos'],['galeria','Galería']]:[['agenda','Mi agenda'],['galeria','Mis fotos y videos']];
+  const tabs=isAdmin()?[['agenda','Agenda'],['servicios','Servicios'],['barberos','Barberos'],['galeria','Galería']]:[['agenda','Mi agenda'],['galeria','Mis fotos y videos']];
   if(!tabs.some(t=>t[0]===panelTab)) panelTab='agenda';
-  const body=panelTab==='barberos'?barbersTab():panelTab==='galeria'?galleryTab():agendaTab();
+  const body=panelTab==='servicios'?servicesTab():panelTab==='barberos'?barbersTab():panelTab==='galeria'?galleryTab():agendaTab();
   return `<div style="padding-top:28px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap">
       <div><div class="step-label">${isAdmin()?'Administrador':'Barbero'}</div><h2 class="section-title" style="margin-bottom:14px">${isAdmin()?'Panel de la barbería':'Hola, '+esc(brb(panel.barber).name)}</h2></div>
       <button class="small-btn" style="margin-bottom:16px" onclick="lockPanel()">Salir del panel</button></div>
@@ -1031,7 +1094,7 @@ async function refreshAdminBarbers(){
   if(!APPS_SCRIPT_URL) return;
   const r=await api('login',{rol:'admin',pin:panel.pin});
   if(panelExpired(r)) return;
-  if(r.ok){ adminBarbers=r.barbers; } loadRemote(); render(false);
+  if(r.ok){ adminBarbers=r.barbers; adminServices=r.services||adminServices; } loadRemote(); render(false);
 }
 function barbersTab(){
   const list=adminList();
@@ -1092,6 +1155,68 @@ async function toggleBarber(id){
     await refreshAdminBarbers();
   }
   render(false); toast(active?b.name+' está activo':b.name+' dado de baja: ya no aparece para reservar');
+}
+
+/* --- Servicios y precios (solo administrador) --- */
+function adminSrvList(){ return APPS_SCRIPT_URL?(adminServices||[]):demoServices; }
+function servicesTab(){
+  if(APPS_SCRIPT_URL&&!adminServices){ refreshAdminBarbers(); return '<p class="meta" style="color:var(--muted);padding:30px 0">Cargando…</p>'; }
+  const list=adminSrvList();
+  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+      <p class="meta" style="color:var(--muted);font-size:13px;max-width:520px">Lo que cambies aquí se ve al instante en la página. La duración define cuánto tiempo se bloquea en la agenda.</p>
+      <button class="cta" onclick="openServiceForm()">+ Agregar servicio</button></div>
+    <div class="list" style="padding:0 0 90px">${list.map(x=>`<div class="bk brow ${x.active===false?'past':''}">
+      <div class="ico" style="width:46px;height:46px;background:var(--panel2);display:grid;place-items:center;font-weight:900">Bs<br>${esc(x.price)}</div>
+      <div><h4>${esc(x.name)}${x.active===false?' <span class="tag" style="margin:0 0 0 6px">Oculto</span>':''}</h4>
+        <p>${esc(x.desc||'Sin descripción')}</p><p>${esc(x.min)} min · Bs ${esc(x.price)}</p></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+        <button class="small-btn" onclick="openServiceForm('${x.id}')">Editar</button>
+        <button class="small-btn" onclick="toggleService('${x.id}')">${x.active===false?'Mostrar':'Ocultar'}</button></div>
+    </div>`).join('')||'<div class="empty" style="padding:30px 0">Todavía no hay servicios. Agrega el primero.</div>'}</div>`;
+}
+function openServiceForm(id){
+  const x=id?adminSrvList().find(v=>v.id===id):null;
+  const mins=[15,20,30,40,45,60,75,90,120,150,180];
+  openModal(`<div class="step-label">${x?'Editar servicio':'Nuevo servicio'}</div><h3 style="font-size:20px;margin:6px 0 16px">${x?esc(x.name):'Agregar servicio'}</h3>
+    <div class="form" style="gap:12px">
+      <label>Nombre<input id="fsName" maxlength="40" value="${x?esc(x.name):''}" placeholder="Ej. Corte + Barba"></label>
+      <label>Descripción corta<input id="fsDesc" maxlength="80" value="${x?esc(x.desc||''):''}" placeholder="Ej. Navaja y toalla caliente"></label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <label>Duración<select id="fsMin">${mins.map(m=>`<option value="${m}" ${x&&Number(x.min)===m?'selected':(!x&&m===30?'selected':'')}>${m} min</option>`).join('')}</select></label>
+        <label>Precio (Bs)<input id="fsPrice" inputmode="numeric" maxlength="4" value="${x?esc(x.price):''}" placeholder="40" oninput="this.value=this.value.replace(/\D/g,'')"></label>
+      </div>
+      <span class="err" id="fsErr"></span>
+      <button class="cta full" id="fsSave" onclick="saveService(${x?`'${x.id}'`:'null'})">Guardar</button>
+    </div>`);
+}
+async function saveService(id){
+  const v={id,name:$('#fsName').value.trim(),desc:$('#fsDesc').value.trim(),min:Number($('#fsMin').value),price:Number($('#fsPrice').value)};
+  const err=m=>{$('#fsErr').textContent=m;};
+  if(v.name.length<2) return err('Escribe el nombre');
+  if($('#fsPrice').value==='') return err('Pon el precio');
+  if(!APPS_SCRIPT_URL){
+    if(id) Object.assign(demoServices.find(x=>x.id===id),{name:v.name,desc:v.desc,min:v.min,price:v.price});
+    else { let base=v.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'').slice(0,12)||'servicio', nid=base, n=2; while(demoServices.some(x=>x.id===nid)) nid=base+n++;
+      demoServices.push({id:nid,name:v.name,desc:v.desc,min:v.min,price:v.price,active:true}); }
+    saveDemoServices(); setServices(demoServices);
+  } else {
+    $('#fsSave').textContent='Guardando…'; $('#fsSave').disabled=true;
+    const r=await api('guardar_servicio',{pin:panel.pin,service:v});
+    if(panelExpired(r)) return closeModal();
+    if(!r.ok){ $('#fsSave').textContent='Guardar'; $('#fsSave').disabled=false; return err({nombre_invalido:'Revisa el nombre',minutos_invalidos:'Revisa la duración',precio_invalido:'Revisa el precio'}[r.error]||'No se pudo guardar. Intenta de nuevo'); }
+    await refreshAdminBarbers();
+  }
+  closeModal(); render(false); toast(id?'Servicio actualizado':'Servicio agregado');
+}
+async function toggleService(id){
+  const x=adminSrvList().find(v=>v.id===id), active=x.active===false;
+  if(!APPS_SCRIPT_URL){ demoServices.find(v=>v.id===id).active=active; saveDemoServices(); setServices(demoServices); }
+  else {
+    const r=await api('guardar_servicio',{pin:panel.pin,service:{id,name:x.name,desc:x.desc,min:x.min,price:x.price,active}});
+    if(panelExpired(r)) return; if(!r.ok) return toast('No se pudo cambiar. Intenta de nuevo');
+    await refreshAdminBarbers();
+  }
+  render(false); toast(active?x.name+' visible otra vez':x.name+' oculto: ya no aparece para reservar');
 }
 
 /* --- Galería (barbero: lo suyo; administrador: todo) --- */
@@ -1203,17 +1328,19 @@ async function confirmBooking(){
             :{id:'BK'+Date.now().toString(36).slice(-6).toUpperCase(),date:draft.date,time:draft.time,barber,service:draft.service,name:session.name,phone:session.phone,note:draft.note,status:'ok',mine:true,premio:!!descuento,descuento};
   if(APPS_SCRIPT_URL){
     saving=true; render(false);
-    const r=await api(old?'reprogramar':'crear',{booking:toRemote(b),premio:!old&&!!descuento});
+    const r=await api(old?'reprogramar':'crear',{booking:toRemote(b),premio:!old&&!!descuento,token:session.token});
     saving=false;
+    if(sessionExpired(r)) return;
     if(!r.ok){
       if(r.error==='ocupado'){ toast('Ese horario se acaba de ocupar, elige otro'); loadRemote(); step=2; draft.time=null; render(); }
+      else if(r.error==='servicio_invalido'||r.error==='barbero_invalido'){ toast('Ese servicio o barbero ya no está disponible. Elige otro.'); loadRemote(); step=0; render(); }
       else if(r.error==='sin_premio'){ toast('Tu premio ya no está disponible'); draft.usePremio=false; remoteLoyalty=null; loadRemote(); render(false); }
       else { toast('No se pudo guardar la reserva. Revisa tu conexión e intenta de nuevo'); render(false); }
       return;
     }
-    remoteTaken=remoteTaken.filter(x=>x.id!==b.id).concat({id:b.id,date:b.date,time:b.time,barber:b.barber,min:svc(b.service).min});
+    remoteTaken=remoteTaken.filter(x=>x.id!==b.id).concat({id:b.id,date:b.date,time:b.time,barber:b.barber,min:svcInfo(b).min});
     if(b.premio) remoteLoyalty=null;
-    loadRemote();
+    loadRemote(); syncMine();
   }
   if(old) Object.assign(old,b); else bookings.push(b);
   save(); lastBooking=old||b; wasResched=!!old; view='done'; render();
@@ -1240,12 +1367,12 @@ const LOCATION='BEKIM. Hair Concept, F78C+XPQ, Tarija, Bolivia';
 // Horas de Bolivia (UTC-4, sin horario de verano) a UTC
 function calTimes(b){
   const [y,m,d]=b.date.split('-').map(Number), [h,mi]=b.time.split(':').map(Number);
-  const start=new Date(Date.UTC(y,m-1,d,h+4,mi)), end=new Date(start.getTime()+svc(b.service).min*60000);
+  const start=new Date(Date.UTC(y,m-1,d,h+4,mi)), end=new Date(start.getTime()+svcInfo(b).min*60000);
   const f=x=>x.toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
   return [f(start),f(end)];
 }
 function calText(b){
-  const s=svc(b.service), br=brb(b.barber);
+  const s=svcInfo(b), br=brb(b.barber);
   return {title:`${s.name} con ${br.name} · BEKIM.`, details:`Código de reserva: ${b.id}\nServicio: ${s.name} (Bs ${s.price})\nBarbero: ${br.name}\nLlega 5 minutos antes.\nWhatsApp barbería: +591 57888461`};
 }
 function gcalLink(b){
@@ -1270,7 +1397,7 @@ function downloadIcs(id){
   }catch(e){ window.open(gcalLink(b),'_blank'); }
 }
 function waLink(b){
-  const s=svc(b.service), br=brb(b.barber);
+  const s=svcInfo(b), br=brb(b.barber);
   let msg=`Hola BEKIM., ${wasResched?'reprogramé':'reservé'} una cita:\n• Código: ${b.id}\n• Servicio: ${s.name} (Bs ${s.price})\n• Barbero: ${br.name}\n• Cuándo: ${fmtDate(b.date)} a las ${b.time}\n• A nombre de: ${b.name} (${b.phone})`;
   if(b.descuento) msg+=`\n• Premio BEKIM. Club: − Bs ${b.descuento} (total Bs ${s.price-b.descuento})`;
   if(SENA_BS&&!wasResched) msg+=`\n\nQuiero pagar la seña de Bs ${SENA_BS} para asegurar mi cita. ¿Me pasan el QR?`;
@@ -1279,7 +1406,8 @@ function waLink(b){
 async function cancelB(id){
   const b=bookings.find(x=>x.id===id);
   if(APPS_SCRIPT_URL){
-    const r=await api('cancelar',{id,phone:b.phone});
+    const r=await api('cancelar',{id,phone:b.phone,token:session&&session.token});
+    if(sessionExpired(r)) return;
     if(!r.ok&&r.error!=='no_existe'){ toast('No se pudo cancelar. Intenta de nuevo'); return; }
     lastLoad=0;
   }
@@ -1289,6 +1417,7 @@ function approve(id){ const b=bookings.find(x=>x.id===id); b.status='ok'; save()
 
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.view));
 loadRemote();
+syncMine();
 render();
 initPWA();
 </script>

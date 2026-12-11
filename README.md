@@ -6,13 +6,14 @@ Frontend de demostración del sistema de reservas para la barbería BEKIM. Hair 
 
 - **Inicio:** turnos libres del día, servicios con precios en Bs y equipo de barberos.
 - **Reserva en 4 pasos:** servicio → barbero (o sin preferencia) → fecha y hora → confirmación.
-- **Registro por número de celular (+591):** código de 4 dígitos, sin contraseña. La primera vez pide el nombre.
+- **Cuenta con celular + PIN:** la primera vez el cliente pone su nombre y crea un PIN de 4 números; con eso entra desde cualquier celular y ve sus citas y sellos.
 - **Mis reservas:** el cliente ve, reprograma y cancela sus citas.
 - **Agregar al calendario:** Google Calendar o archivo .ics para el calendario del celular (iPhone/Android/Outlook), con aviso 1 hora antes.
 - **Confirmación por WhatsApp:** al reservar, un botón abre WhatsApp con los datos de la cita para enviarlos a la barbería.
 - **BEKIM. Club (fidelidad):** cada corte suma un sello al celular del cliente; el corte 10 tiene Bs 40 de descuento, que se aplica al reservar.
 - **Seña por WhatsApp:** al confirmar, el cliente envía la reserva al WhatsApp de la barbería y pide el QR para la seña (`SENA_BS`, 0 = sin seña).
 - **Galería de trabajos:** cada barbero entra al Panel con su PIN y sube sus fotos y videos desde el celular (se guardan en Google Drive); botón para reservar con ese barbero.
+- **Servicios y precios administrables** desde el Panel.
 - **Barberos administrables:** el administrador agrega, edita o da de baja barberos (nombre, especialidad, Gmail y PIN) desde el Panel.
 - **Reseñas:** después de la cita, el cliente califica con estrellas desde "Mis reservas"; el promedio aparece en cada barbero.
 - **Horarios bloqueados:** almuerzos, días libres y feriados desde la hoja de Google (en demo: almuerzo de Marco 13:00–14:00).
@@ -38,4 +39,4 @@ Es una sola página estática. Abre `index.html` en el navegador o publícala co
 
 ## Estado
 
-Demo: los datos se guardan en el navegador (`localStorage`) y el código de verificación se muestra en pantalla en lugar de enviarse por SMS. Para producción falta conectar una base de datos (p. ej. Supabase) y un servicio de SMS/WhatsApp.
+Sin `APPS_SCRIPT_URL` la página funciona en modo demostración (datos en el navegador). Con la URL del Apps Script funciona en modo real con Google Sheets, Calendar, Drive y Gmail. Instalación: `apps-script/INSTALAR.md`.
