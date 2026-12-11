@@ -10,6 +10,13 @@ Frontend de demostración del sistema de reservas para la barbería BEKIM. Hair 
 - **Mis reservas:** el cliente ve, reprograma y cancela sus citas.
 - **Agregar al calendario:** Google Calendar o archivo .ics para el calendario del celular (iPhone/Android/Outlook), con aviso 1 hora antes.
 - **Confirmación por WhatsApp:** al reservar, un botón abre WhatsApp con los datos de la cita para enviarlos a la barbería.
+- **BEKIM. Club (fidelidad):** cada corte suma un sello al celular del cliente; el corte 10 tiene Bs 40 de descuento, que se aplica al reservar.
+- **Seña por WhatsApp:** al confirmar, el cliente envía la reserva al WhatsApp de la barbería y pide el QR para la seña (`SENA_BS`, 0 = sin seña).
+- **Galería de trabajos:** fotos y videos por barbero, con botón para reservar con ese barbero. Las fotos van en `galeria/` y se listan en `GALERIA`.
+- **Reseñas:** después de la cita, el cliente califica con estrellas desde "Mis reservas"; el promedio aparece en cada barbero.
+- **Horarios bloqueados:** almuerzos, días libres y feriados desde la hoja de Google (en demo: almuerzo de Marco 13:00–14:00).
+- **App instalable:** se agrega a la pantalla de inicio del celular con el ícono de BEKIM. (Android e iPhone).
+- **Agenda diaria por correo:** cada barbero recibe sus citas del día a las 7:00 (requiere el Apps Script).
 - **Panel de la barbería (con PIN):** agenda por día y por barbero, citas, ingreso estimado, ocupación y confirmación de citas pendientes.
 
 ## Citas en el Google Calendar de cada barbero
