@@ -253,7 +253,26 @@ footer img{height:54px;opacity:.9}
 .install span{font-size:12px;color:var(--muted)}
 .install .cta{padding:12px 16px}
 .howto{padding-left:20px;display:grid;gap:10px;font-size:14px}
-@media (max-width:760px){.gal{grid-template-columns:repeat(2,1fr)}.install{flex-wrap:wrap}.install .cta{width:100%}}
+@media (max-width:760px){.bk.brow{grid-template-columns:auto 1fr}.bk.brow>div:last-child{grid-column:1/-1;justify-content:flex-start !important}.gal{grid-template-columns:repeat(2,1fr)}.install{flex-wrap:wrap}.install .cta{width:100%}}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--ink)}
+.seg button{padding:12px;font-size:11px;letter-spacing:.2em;text-transform:uppercase;font-weight:700}
+.seg button.on{background:var(--ink);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{padding:9px 14px;border:1px solid var(--line);font-weight:600;font-size:14px;background:var(--panel)}
+.chips button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.ptabs{display:flex;gap:0;border-bottom:1px solid var(--line);margin-bottom:20px;overflow-x:auto}
+.ptabs button{padding:12px 16px;font-size:11px;letter-spacing:.2em;text-transform:uppercase;font-weight:700;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap}
+.ptabs button.on{color:var(--ink);border-color:var(--ink)}
+.upload{background:var(--panel);border:1px solid var(--line);padding:20px;display:grid;gap:12px;max-width:560px}
+.upload>b{font-size:15px;font-weight:800}
+select{font:inherit;font-size:15px;color:var(--text);background:var(--panel);border:1px solid var(--line);padding:12px 14px;text-transform:none;letter-spacing:0}
+input[type=file]{padding:10px;font-size:13px}
+.gal-del{position:absolute;top:6px;right:6px;width:32px;height:32px;border-radius:50%;background:rgba(0,0,0,.7);color:#fff;font-size:20px;line-height:1;z-index:2}
+.gal-del:hover{background:var(--danger)}
+.play{position:absolute;top:50%;left:50%;transform:translate(-50%,-60%);width:46px;height:46px;border-radius:50%;background:rgba(0,0,0,.55);display:grid;place-items:center;color:#fff}
+.play svg{width:20px;height:20px;margin-left:3px}
+.gal-big iframe{width:100%;height:100%;border:0;min-height:60vh}
+.gal-item>img,.gal-item>video{width:100%;height:100%;object-fit:cover}
 .mbar{display:none}
 @media (max-width:760px){
   .hero{grid-template-columns:1fr}
@@ -313,15 +332,22 @@ const SERVICES = [
   {id:'nino', name:'Corte niño', min:30, price:30, icon:'●', desc:'Menores de 12 años'},
   {id:'color', name:'Color / Mechas', min:90, price:120, icon:'◈', desc:'Platinado, mechas o tinte'}
 ];
-const BARBERS = [
-  {id:'any', name:'Sin preferencia', role:'El primero disponible', color:'#bdbdb6', ini:'?'},
-  {id:'diego', name:'Diego', role:'Fades y diseños', color:'#0b0b0b', ini:'D'},
-  {id:'marco', name:'Marco', role:'Clásicos y barba', color:'#3a3a3a', ini:'M'},
-  {id:'luis', name:'Luis', role:'Color y tendencias', color:'#6e6e68', ini:'L'}
+/* Barberos: en modo real los maneja el administrador desde el Panel (hoja "Barberos").
+   En modo demo se guardan en este navegador; PIN de ejemplo: Diego 1111, Marco 2222, Luis 3333. */
+const ANY={id:'any', name:'Sin preferencia', role:'El primero disponible', color:'#bdbdb6', ini:'?'};
+const PALETTE=['#0b0b0b','#3a3a3a','#6e6e68','#55524c','#24221f','#8a877f','#4a4a44','#2d2d2d'];
+const DEMO_BARBERS=[
+  {id:'diego', name:'Diego', role:'Fades y diseños', pin:'1111', email:'', active:true},
+  {id:'marco', name:'Marco', role:'Clásicos y barba', pin:'2222', email:'', active:true},
+  {id:'luis',  name:'Luis',  role:'Color y tendencias', pin:'3333', email:'', active:true}
 ];
+let BARBERS=[ANY];
+function setBarbers(list){
+  BARBERS=[ANY].concat((list||[]).filter(b=>b.active!==false).map((b,i)=>({id:b.id,name:b.name,role:b.role||'',color:PALETTE[i%PALETTE.length],ini:String(b.name||'?').trim()[0].toUpperCase()})));
+}
 /* Configuración de la barbería: reemplazar por los datos reales */
 const BARBERIA_WA = '59157888461';   // WhatsApp de la barbería (591 + número)
-const PANEL_PIN  = '1234';           // PIN del panel (demo)
+const DEMO_ADMIN_PIN = '1234';       // PIN de administrador SOLO en modo demo (el real se pone en Code.gs)
 // URL del Apps Script (ver apps-script/INSTALAR.md). Vacío = modo demo, todo queda en el navegador.
 const APPS_SCRIPT_URL = '';
 const SENA_BS = 10;                  // seña que se coordina por WhatsApp (0 = sin seña)
@@ -329,15 +355,15 @@ const FIDELIDAD_META = 10;           // el corte número 10 tiene premio (igual 
 const PREMIO_DESCUENTO_BS = 40;      // descuento del premio (Bs 40 = corte clásico gratis)
 const DIAS_CERRADOS = [0];           // 0 = domingo, 1 = lunes, ... (días que la barbería no abre)
 const HORA_CIERRE = '21:00';
-// Fotos y videos de trabajos: ponlos en la carpeta galeria/ y agrégalos aquí.
-// { src:'galeria/foto1.jpg', barber:'diego', title:'Mid fade + diseño' }  — para video: { video:'galeria/clip.mp4', ... }
-const GALERIA = [
-  {barber:'diego', title:'Mid fade + diseño'},
-  {barber:'marco', title:'Corte clásico con tijera'},
-  {barber:'luis',  title:'Platinado'},
-  {barber:'diego', title:'Low fade'},
-  {barber:'marco', title:'Perfilado de barba'},
-  {barber:'luis',  title:'Mechas'}
+// Galería: en modo real cada barbero sube sus fotos y videos desde el Panel (se guardan en Google Drive).
+// En modo demo, estos espacios de ejemplo se muestran hasta que se suba algo.
+const DEMO_GALLERY = [
+  {id:'d1', barber:'diego', title:'Mid fade + diseño', sample:true},
+  {id:'d2', barber:'marco', title:'Corte clásico con tijera', sample:true},
+  {id:'d3', barber:'luis',  title:'Platinado', sample:true},
+  {id:'d4', barber:'diego', title:'Low fade', sample:true},
+  {id:'d5', barber:'marco', title:'Perfilado de barba', sample:true},
+  {id:'d6', barber:'luis',  title:'Mechas', sample:true}
 ];
 // Solo en modo demo (en modo real los bloqueos vienen de la hoja "Bloqueos")
 const DEMO_BLOCKS = [{dia:'todos', desde:'13:00', hasta:'14:00', barbero:'marco'}];   // almuerzo de Marco
@@ -351,6 +377,10 @@ const DAYS = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
 const MONTHS = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 
 /* ---------- Estado ---------- */
+let demoBarbers=DEMO_BARBERS; try{ demoBarbers=JSON.parse(localStorage.getItem('bekim_barbers'))||DEMO_BARBERS; }catch(e){}
+const saveDemoBarbers=()=>{ try{ localStorage.setItem('bekim_barbers',JSON.stringify(demoBarbers)); }catch(e){} };
+let cachedBarbers=null; try{ cachedBarbers=JSON.parse(localStorage.getItem('bekim_barbers_remote')); }catch(e){}
+setBarbers(APPS_SCRIPT_URL?(cachedBarbers||[]):demoBarbers);
 const today = new Date(); today.setHours(0,0,0,0);
 const iso = d => d.toISOString().slice(0,10);
 function seedBookings(){
@@ -377,7 +407,8 @@ let view='home', step=0;
 let draft={service:null,barber:null,date:null,time:null,name:'',phone:'',note:''};
 let adminDate=iso(today), adminBarber='all';
 let lastBooking=null, wasResched=false;
-let adminOk=false; try{ adminOk=sessionStorage.getItem('bekim_admin')==='1'; }catch(e){}
+let panel=null; try{ panel=JSON.parse(sessionStorage.getItem('bekim_panel')); }catch(e){}   // {rol:'admin'|'barbero', barber, pin}
+let panelTab='agenda', panelCitas={}, adminBarbers=null, panelLogin={rol:'admin',barber:null};
 
 /* ---------- Cuenta por número de celular ---------- */
 let users={}; try{ users=JSON.parse(localStorage.getItem('bekim_users'))||{}; }catch(e){}
@@ -445,11 +476,12 @@ function authBox(){
 /* ---------- Helpers ---------- */
 const $ = s => document.querySelector(s);
 const svc = id => SERVICES.find(s=>s.id===id);
-const brb = id => BARBERS.find(b=>b.id===id);
+const brb = id => BARBERS.find(b=>b.id===id) || (id&&id!=='any'?{id,name:'Barbero',role:'',color:'#9a9a93',ini:'·'}:null);
+const svcInfo = b => svc(b.service) || {name:b.service, price:b.price||0, min:b.min||30};
 const fmtDate = s => { const d=new Date(s+'T00:00'); return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`; };
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2200); }
 /* ---------- Conexión con Google (Apps Script) ---------- */
-let remoteTaken=[], remoteBlocks=[], remoteReviews=[], remoteLoyalty=null, lastLoad=0, saving=false;
+let remoteTaken=[], remoteBlocks=[], remoteReviews=[], remoteLoyalty=null, remoteGallery=[], lastLoad=0, saving=false;
 const toMin=t=>{const [h,m]=String(t).split(':').map(Number);return h*60+(m||0);};
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function loadRemote(){
@@ -459,6 +491,8 @@ function loadRemote(){
   fetch(APPS_SCRIPT_URL+q).then(r=>r.json()).then(d=>{
     if(!d||!d.ok) return;
     remoteTaken=d.taken||[]; remoteBlocks=d.blocks||[]; remoteReviews=d.reviews||[]; remoteLoyalty=d.loyalty||null;
+    remoteGallery=d.gallery||[];
+    if(d.barbers){ setBarbers(d.barbers); try{ localStorage.setItem('bekim_barbers_remote',JSON.stringify(d.barbers)); }catch(e){} }
     if(view!=='book'||step===2) render(false);
   }).catch(()=>{});
 }
@@ -801,31 +835,46 @@ async function sendRate(){
 
 /* ---------- Galería ---------- */
 let galFilter='all';
+let demoGallery=[]; try{ demoGallery=JSON.parse(localStorage.getItem('bekim_gallery'))||[]; }catch(e){}
+let demoVideos=[];   // en modo demo los videos solo viven en esta pestaña
+const saveDemoGallery=()=>{ try{ localStorage.setItem('bekim_gallery',JSON.stringify(demoGallery)); return true; }catch(e){ return false; } };
+function galleryItems(){
+  if(APPS_SCRIPT_URL) return remoteGallery.filter(g=>BARBERS.some(b=>b.id===g.barber));
+  const own=demoVideos.concat(demoGallery);
+  const active=BARBERS.slice(1).map(b=>b.id);
+  return own.concat(DEMO_GALLERY.filter(g=>!own.some(o=>o.barber===g.barber))).filter(g=>active.includes(g.barber));
+}
 const SCISSORS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.2 15.8 18 3M15.8 15.8 6 3"/></svg>';
+const PLAY='<span class="play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>';
+const isDriveVideo=g=>g.video&&/^https:\/\/drive\.google\.com\//.test(g.video);
 function galleryMedia(g,thumb){
-  if(g.video) return `<video src="${esc(g.video)}" ${thumb?'muted loop playsinline autoplay':'controls autoplay playsinline'}></video>`;
-  if(g.src) return `<img src="${esc(g.src)}" alt="${esc(g.title)}" loading="lazy">`;
+  if(g.video){
+    if(thumb) return (g.thumb?`<img src="${esc(g.thumb)}" alt="${esc(g.title)}" loading="lazy">`:`<video src="${esc(g.video)}" muted playsinline preload="metadata"></video>`)+PLAY;
+    return isDriveVideo(g)?`<iframe src="${esc(g.video)}" allow="autoplay; fullscreen" allowfullscreen></iframe>`:`<video src="${esc(g.video)}" controls autoplay playsinline></video>`;
+  }
+  if(g.src) return `<img src="${esc(thumb&&g.thumb?g.thumb:g.src)}" alt="${esc(g.title)}" loading="lazy">`;
   return `<div class="ph">${SCISSORS}<span>Foto próximamente</span></div>`;
 }
 function galleryView(){
-  const items=GALERIA.map((g,i)=>Object.assign({i},g)).filter(g=>galFilter==='all'||g.barber===galFilter);
+  const items=galleryItems().filter(g=>galFilter==='all'||g.barber===galFilter);
   return `<section id="trabajos" style="padding-bottom:50px">
     <div class="step-label">Trabajos</div>
     <h2 class="section-title">Galería</h2>
     <div class="filters" style="margin:-4px 0 16px">
       <button class="${galFilter==='all'?'on':''}" onclick="galFilter='all';render(false)">Todos</button>
-      ${BARBERS.slice(1).map(b=>`<button class="${galFilter===b.id?'on':''}" onclick="galFilter='${b.id}';render(false)">${b.name}</button>`).join('')}
+      ${BARBERS.slice(1).map(b=>`<button class="${galFilter===b.id?'on':''}" onclick="galFilter='${b.id}';render(false)">${esc(b.name)}</button>`).join('')}
     </div>
-    <div class="gal">${items.map(g=>`<button class="gal-item" onclick="openGal(${g.i})">${galleryMedia(g,true)}<span class="gal-cap"><b>${esc(g.title)}</b>${brb(g.barber)?brb(g.barber).name:''}</span></button>`).join('')||'<p class="meta">Aún no hay fotos de este barbero.</p>'}</div>
+    <div class="gal">${items.map(g=>`<button class="gal-item" onclick="openGal('${g.id}')">${galleryMedia(g,true)}<span class="gal-cap"><b>${esc(g.title)}</b>${esc(brb(g.barber).name)}</span></button>`).join('')||'<p class="meta" style="color:var(--muted)">Pronto, fotos de los trabajos.</p>'}</div>
     <a class="small-btn" style="display:inline-block;margin-top:14px;text-decoration:none" href="https://www.instagram.com/bekimurban/" target="_blank" rel="noopener">Ver más en Instagram @bekimurban</a>
   </section>`;
 }
-function openGal(i){
-  const g=GALERIA[i], br=brb(g.barber);
+function openGal(id){
+  const g=galleryItems().find(x=>x.id===id); if(!g) return;
+  const br=brb(g.barber);
   openModal(`<div class="gal-big">${galleryMedia(g,false)}</div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap">
-      <div><b style="font-size:16px">${esc(g.title)}</b><div class="meta" style="color:var(--muted);font-size:13px">${br?'Por '+br.name:''}</div></div>
-      ${br?`<button class="cta" onclick="closeModal();startWith('${br.id}')">Reservar con ${br.name}</button>`:''}
+      <div><b style="font-size:16px">${esc(g.title)}</b><div class="meta" style="color:var(--muted);font-size:13px">Por ${esc(br.name)}</div></div>
+      <button class="cta" onclick="closeModal();startWith('${br.id}')">Reservar con ${esc(br.name)}</button>
     </div>`);
 }
 
@@ -874,43 +923,255 @@ async function installApp(){
     <p style="font-size:12px;color:var(--muted);margin-top:12px">Aparecerá el ícono de BEKIM. junto a tus otras apps.</p>`);
 }
 
+/* ---------- Panel: administrador y barberos ---------- */
+function savePanel(){ try{ panel?sessionStorage.setItem('bekim_panel',JSON.stringify(panel)):sessionStorage.removeItem('bekim_panel'); }catch(e){} }
+const isAdmin=()=>panel&&panel.rol==='admin';
+function panelLoginView(){
+  const L=panelLogin, list=BARBERS.slice(1);
+  return `<div style="padding-top:28px"><div class="step-label">Equipo BEKIM.</div><h2 class="section-title">Panel</h2></div>
+  <div class="auth" style="margin-bottom:80px">
+    <div class="seg">
+      <button class="${L.rol==='admin'?'on':''}" onclick="panelLogin.rol='admin';render(false)">Administrador</button>
+      <button class="${L.rol==='barbero'?'on':''}" onclick="panelLogin.rol='barbero';render(false)">Barbero</button>
+    </div>
+    ${L.rol==='barbero'?`<p class="sub" style="margin-top:16px">¿Quién eres?</p>
+      <div class="chips">${list.map(b=>`<button class="${L.barber===b.id?'on':''}" onclick="panelLogin.barber='${b.id}';render(false)">${esc(b.name)}</button>`).join('')||'<span class="meta" style="color:var(--muted)">El administrador todavía no agregó barberos.</span>'}</div>`
+      :'<p class="sub" style="margin-top:16px">Agenda, barberos y galería.</p>'}
+    <label style="margin-top:14px">PIN<input id="pinIn" class="pin" type="password" inputmode="numeric" maxlength="8" placeholder="····" oninput="this.value=this.value.replace(/\D/g,'')" onkeydown="if(event.key==='Enter')panelEnter()"></label>
+    <span class="err" id="pinErr" style="display:block;margin-top:6px"></span>
+    <button class="cta full" id="pinBtn" onclick="panelEnter()">Entrar</button>
+    ${!APPS_SCRIPT_URL?`<div class="demo" style="margin-top:14px"><b>Modo demostración:</b> administrador <b>${DEMO_ADMIN_PIN}</b> · ${demoBarbers.filter(b=>b.active!==false).map(b=>esc(b.name)+' <b>'+esc(b.pin)+'</b>').join(' · ')}</div>`:''}
+  </div>`;
+}
+async function panelEnter(){
+  const pin=($('#pinIn').value||'').trim(), rol=panelLogin.rol, barber=rol==='barbero'?panelLogin.barber:null;
+  const err=m=>{ $('#pinErr').textContent=m; $('#pinIn').value=''; $('#pinIn').focus(); };
+  if(rol==='barbero'&&!barber) return err('Elige tu nombre');
+  if(!/^\d{4,8}$/.test(pin)) return err('El PIN tiene de 4 a 8 números');
+  if(!APPS_SCRIPT_URL){
+    const ok=rol==='admin'?pin===DEMO_ADMIN_PIN:demoBarbers.some(b=>b.id===barber&&b.pin===pin);
+    if(!ok) return err('PIN incorrecto');
+  } else {
+    $('#pinBtn').textContent='Verificando…'; $('#pinBtn').disabled=true;
+    const r=await api('login',{rol,barber,pin});
+    $('#pinBtn').textContent='Entrar'; $('#pinBtn').disabled=false;
+    if(!r.ok) return err(r.error==='bloqueado'?'Demasiados intentos. Espera 15 minutos.':r.error==='red'?'Sin conexión. Intenta de nuevo.':'PIN incorrecto');
+    if(rol==='admin') adminBarbers=r.barbers||[];
+  }
+  panel={rol,barber,pin}; savePanel(); panelTab='agenda'; panelCitas={};
+  toast(rol==='admin'?'Hola, administrador':'Hola, '+brb(barber).name); render();
+}
+function lockPanel(){ panel=null; savePanel(); adminBarbers=null; panelCitas={}; go('home'); }
+function panelExpired(r){
+  if(r&&!r.ok&&(r.error==='pin_incorrecto'||r.error==='bloqueado')){ toast('Vuelve a ingresar tu PIN'); panel=null; savePanel(); render(); return true; }
+  return false;
+}
+
 function adminView(){
-  if(!adminOk) return `<div style="padding-top:28px"><div class="step-label">Administración</div><h2 class="section-title">Panel de la barbería</h2></div>
-    <div class="auth" style="margin-bottom:80px">
-      <h3>Acceso para el equipo</h3>
-      <p class="sub">Ingresa el PIN del panel para ver la agenda.</p>
-      <input id="pinIn" class="pin" type="password" inputmode="numeric" maxlength="4" placeholder="····" oninput="onPin(this)">
-      <span class="err" id="pinErr" style="display:block;margin-top:6px"></span>
-      <div class="demo"><b>Modo demostración:</b> el PIN es <b>${PANEL_PIN}</b></div>
-    </div>`;
-  const day=bookings.filter(b=>b.date===adminDate&&b.status!=='off');
-  const income=day.reduce((a,b)=>a+svc(b.service).price,0);
-  const pend=day.filter(b=>b.status==='wait').length;
-  const occ=Math.round(day.length/(OPEN.length*3)*100);
+  if(!panel) return panelLoginView();
+  if(panel.rol==='barbero'&&!BARBERS.some(b=>b.id===panel.barber)){ panel=null; savePanel(); return panelLoginView(); }
+  const tabs=isAdmin()?[['agenda','Agenda'],['barberos','Barberos'],['galeria','Galería']]:[['agenda','Mi agenda'],['galeria','Mis fotos y videos']];
+  if(!tabs.some(t=>t[0]===panelTab)) panelTab='agenda';
+  const body=panelTab==='barberos'?barbersTab():panelTab==='galeria'?galleryTab():agendaTab();
+  return `<div style="padding-top:28px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap">
+      <div><div class="step-label">${isAdmin()?'Administrador':'Barbero'}</div><h2 class="section-title" style="margin-bottom:14px">${isAdmin()?'Panel de la barbería':'Hola, '+esc(brb(panel.barber).name)}</h2></div>
+      <button class="small-btn" style="margin-bottom:16px" onclick="lockPanel()">Salir del panel</button></div>
+    <div class="ptabs">${tabs.map(([k,t])=>`<button class="${panelTab===k?'on':''}" onclick="panelTab='${k}';render(false)">${t}</button>`).join('')}</div>
+    ${body}`;
+}
+
+/* --- Agenda --- */
+function panelDay(date){
+  if(!APPS_SCRIPT_URL) return bookings.filter(b=>b.date===date&&b.status!=='off'&&(isAdmin()||b.barber===panel.barber));
+  if(!panelCitas[date]){ fetchAgenda(date); return null; }
+  return panelCitas[date];
+}
+let agendaLoading={};
+async function fetchAgenda(date){
+  if(agendaLoading[date]) return; agendaLoading[date]=true;
+  const r=await api('agenda',{rol:panel.rol,barber:panel.barber,pin:panel.pin,fecha:date});
+  agendaLoading[date]=false;
+  if(panelExpired(r)) return;
+  panelCitas[date]=r.ok?r.citas.map(c=>Object.assign(c,{status:'ok'})):[];
+  if(view==='admin') render(false);
+}
+function agendaTab(){
   const ds=[]; for(let i=0;i<7;i++){const d=new Date(today);d.setDate(d.getDate()+i);ds.push(d);}
-  const cols=BARBERS.slice(1).filter(b=>adminBarber==='all'||b.id===adminBarber);
-  return `<div style="padding-top:28px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><div class="step-label">Administración</div><h2 class="section-title">Agenda de la barbería</h2></div><button class="small-btn" style="margin-bottom:20px" onclick="lockPanel()">Cerrar panel</button></div>
-  <div class="dates">${ds.map(d=>`<button class="date ${adminDate===iso(d)?'sel':''}" ${d.getDay()===0?'disabled':''} onclick="adminDate='${iso(d)}';render()"><small>${DAYS[d.getDay()]}</small><b>${d.getDate()}</b><small>${MONTHS[d.getMonth()]}</small></button>`).join('')}</div>
-  ${APPS_SCRIPT_URL?'<div class="demo" style="margin-top:16px">Las reservas de todos los clientes llegan a la hoja de Google <b>Reservas</b> y al Google Calendar de cada barbero. Esta vista muestra las de este dispositivo.</div>':''}
+  const day=panelDay(adminDate);
+  const cols=BARBERS.slice(1).filter(b=>isAdmin()?(adminBarber==='all'||b.id===adminBarber):b.id===panel.barber);
+  const dates=`<div class="dates">${ds.map(d=>`<button class="date ${adminDate===iso(d)?'sel':''}" ${dayClosed(iso(d))?'disabled':''} onclick="adminDate='${iso(d)}';render(false)"><small>${DAYS[d.getDay()]}</small><b>${d.getDate()}</b><small>${MONTHS[d.getMonth()]}</small></button>`).join('')}</div>`;
+  if(!day) return dates+'<p class="meta" style="color:var(--muted);padding:30px 0 80px">Cargando agenda…</p>';
+  const income=day.reduce((a,b)=>a+svcInfo(b).price-(b.descuento||0),0);
+  const occ=Math.round(day.length/(OPEN.length*Math.max(1,cols.length))*100);
+  return `${dates}
   <div class="kpis">
     <div class="kpi"><small>Citas</small><b>${day.length}</b></div>
     <div class="kpi"><small>Ingreso estimado</small><b>Bs ${income}</b></div>
-    <div class="kpi"><small>Por confirmar</small><b>${pend}</b></div>
+    <div class="kpi"><small>Con premio</small><b>${day.filter(b=>b.descuento).length}</b></div>
     <div class="kpi"><small>Ocupación</small><b>${occ}%</b></div>
   </div>
-  <div class="filters">
-    <button class="${adminBarber==='all'?'on':''}" onclick="adminBarber='all';render()">Todos</button>
-    ${BARBERS.slice(1).map(b=>`<button class="${adminBarber===b.id?'on':''}" onclick="adminBarber='${b.id}';render()">${b.name}</button>`).join('')}
-  </div>
-  <div class="agenda" style="margin-bottom:80px">
-    <table><thead><tr><th>Hora</th>${cols.map(b=>`<th>${b.name}</th>`).join('')}</tr></thead>
+  ${isAdmin()?`<div class="filters">
+    <button class="${adminBarber==='all'?'on':''}" onclick="adminBarber='all';render(false)">Todos</button>
+    ${BARBERS.slice(1).map(b=>`<button class="${adminBarber===b.id?'on':''}" onclick="adminBarber='${b.id}';render(false)">${esc(b.name)}</button>`).join('')}
+  </div>`:''}
+  ${cols.length?`<div class="agenda" style="margin-bottom:80px">
+    <table><thead><tr><th>Hora</th>${cols.map(b=>`<th>${esc(b.name)}</th>`).join('')}</tr></thead>
     <tbody>${OPEN.map(t=>`<tr><td class="t">${t}</td>${cols.map(br=>{const bk=day.find(x=>x.time===t&&x.barber===br.id);
       if(!bk) return '<td></td>';
-      const s=svc(bk.service);
-      return `<td><span class="chip" style="background:var(--panel2);border-left:3px solid ${br.color}"><b>${esc(bk.name)}</b>${s.name} · Bs ${s.price}<br><span style="color:var(--muted)">${bk.phone}</span>
+      const s=svcInfo(bk);
+      return `<td><span class="chip" style="background:var(--panel2);border-left:3px solid ${br.color}"><b>${esc(bk.name)}</b>${esc(s.name)} · Bs ${s.price-(bk.descuento||0)}${bk.descuento?' (premio)':''}<br><a href="https://wa.me/591${esc(bk.phone)}" target="_blank" rel="noopener" style="color:var(--muted)">${esc(bk.phone)}</a>${bk.note?`<br><i style="color:var(--muted)">${esc(bk.note)}</i>`:''}
         ${bk.status==='wait'?`<br><button class="small-btn" style="margin-top:4px;padding:3px 8px" onclick="approve('${bk.id}')">Confirmar</button>`:''}</span></td>`}).join('')}</tr>`).join('')}
     </tbody></table>
-  </div>`;
+  </div>`:'<p class="meta" style="color:var(--muted);padding:20px 0 80px">Agrega barberos en la pestaña Barberos.</p>'}`;
+}
+
+/* --- Barberos (solo administrador) --- */
+function adminList(){ return APPS_SCRIPT_URL?(adminBarbers||[]):demoBarbers.map(b=>Object.assign({hasPin:!!b.pin},b)); }
+async function refreshAdminBarbers(){
+  if(!APPS_SCRIPT_URL) return;
+  const r=await api('login',{rol:'admin',pin:panel.pin});
+  if(panelExpired(r)) return;
+  if(r.ok){ adminBarbers=r.barbers; } loadRemote(); render(false);
+}
+function barbersTab(){
+  const list=adminList();
+  if(APPS_SCRIPT_URL&&!adminBarbers){ refreshAdminBarbers(); return '<p class="meta" style="color:var(--muted);padding:30px 0">Cargando…</p>'; }
+  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+      <p class="meta" style="color:var(--muted);font-size:13px;max-width:520px">Cada barbero entra al panel con su PIN para ver su agenda y subir sus fotos. Con su Gmail, las citas le llegan a su Google Calendar.</p>
+      <button class="cta" onclick="openBarberForm()">+ Agregar barbero</button></div>
+    <div class="list" style="padding:0 0 90px">${list.map(b=>`<div class="bk brow ${b.active===false?'past':''}">
+      <div class="avatar" style="width:46px;height:46px;font-size:18px;background:${b.active===false?'#bdbdb6':'#0b0b0b'}">${esc(String(b.name||'?')[0].toUpperCase())}</div>
+      <div><h4>${esc(b.name)}${b.active===false?' <span class="tag" style="margin:0 0 0 6px">Inactivo</span>':''}</h4>
+        <p>${esc(b.role||'Sin especialidad')}</p>
+        <p>${b.email?esc(b.email):'Sin Gmail: sus citas no llegan a su calendario'} · ${b.hasPin?'PIN asignado':'<b style="color:var(--danger)">Sin PIN</b>'}</p></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+        <button class="small-btn" onclick="openBarberForm('${b.id}')">Editar</button>
+        <button class="small-btn" onclick="toggleBarber('${b.id}')">${b.active===false?'Activar':'Dar de baja'}</button></div>
+    </div>`).join('')||'<div class="empty" style="padding:30px 0">Todavía no hay barberos. Agrega el primero.</div>'}</div>`;
+}
+function openBarberForm(id){
+  const b=id?adminList().find(x=>x.id===id):null;
+  openModal(`<div class="step-label">${b?'Editar barbero':'Nuevo barbero'}</div><h3 style="font-size:20px;margin:6px 0 16px">${b?esc(b.name):'Agregar al equipo'}</h3>
+    <div class="form" style="gap:12px">
+      <label>Nombre<input id="fbName" maxlength="40" value="${b?esc(b.name):''}" placeholder="Ej. Diego"></label>
+      <label>Especialidad<input id="fbRole" maxlength="40" value="${b?esc(b.role||''):''}" placeholder="Ej. Fades y diseños"></label>
+      <label>Gmail (para su calendario y la agenda diaria)<input id="fbEmail" type="email" maxlength="80" value="${b?esc(b.email||''):''}" placeholder="nombre@gmail.com"></label>
+      <label>PIN del barbero (4 a 8 números)<input id="fbPin" inputmode="numeric" maxlength="8" placeholder="${b&&b.hasPin?'Dejar vacío para no cambiarlo':'Ej. 4821'}" oninput="this.value=this.value.replace(/\D/g,'')"></label>
+      <span class="err" id="fbErr"></span>
+      <button class="cta full" id="fbSave" onclick="saveBarber(${b?`'${b.id}'`:'null'})">Guardar</button>
+    </div>`);
+}
+async function saveBarber(id){
+  const v={id, name:$('#fbName').value.trim(), role:$('#fbRole').value.trim(), email:$('#fbEmail').value.trim(), pin:$('#fbPin').value.trim()};
+  const err=m=>{$('#fbErr').textContent=m;};
+  if(v.name.length<2) return err('Escribe el nombre');
+  if(v.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email)) return err('Revisa el correo');
+  if(v.pin&&!/^\d{4,8}$/.test(v.pin)) return err('El PIN tiene de 4 a 8 números');
+  if(!id&&!v.pin) return err('Ponle un PIN para que pueda entrar al panel');
+  if(v.pin&&v.pin===(APPS_SCRIPT_URL?panel.pin:DEMO_ADMIN_PIN)) return err('Usa un PIN distinto al del administrador');
+  if(!APPS_SCRIPT_URL){
+    if(id){ const b=demoBarbers.find(x=>x.id===id); Object.assign(b,{name:v.name,role:v.role,email:v.email}); if(v.pin) b.pin=v.pin; }
+    else { let base=v.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'').slice(0,12)||'barbero', nid=base, n=2; while(demoBarbers.some(x=>x.id===nid)) nid=base+n++;
+      demoBarbers.push({id:nid,name:v.name,role:v.role,email:v.email,pin:v.pin,active:true}); }
+    saveDemoBarbers(); setBarbers(demoBarbers);
+  } else {
+    $('#fbSave').textContent='Guardando…'; $('#fbSave').disabled=true;
+    const r=await api('guardar_barbero',{pin:panel.pin,barber:v});
+    if(panelExpired(r)) return closeModal();
+    if(!r.ok){ $('#fbSave').textContent='Guardar'; $('#fbSave').disabled=false; return err({nombre_invalido:'Revisa el nombre',email_invalido:'Revisa el correo',pin_invalido:'Revisa el PIN'}[r.error]||'No se pudo guardar. Intenta de nuevo'); }
+    await refreshAdminBarbers();
+  }
+  closeModal(); render(false); toast(id?'Barbero actualizado':'Barbero agregado');
+}
+async function toggleBarber(id){
+  const b=adminList().find(x=>x.id===id), active=b.active===false;
+  if(!APPS_SCRIPT_URL){ demoBarbers.find(x=>x.id===id).active=active; saveDemoBarbers(); setBarbers(demoBarbers); }
+  else {
+    const r=await api('guardar_barbero',{pin:panel.pin,barber:{id,name:b.name,role:b.role,email:b.email,active}});
+    if(panelExpired(r)) return; if(!r.ok) return toast('No se pudo cambiar. Intenta de nuevo');
+    await refreshAdminBarbers();
+  }
+  render(false); toast(active?b.name+' está activo':b.name+' dado de baja: ya no aparece para reservar');
+}
+
+/* --- Galería (barbero: lo suyo; administrador: todo) --- */
+const MAX_VIDEO_MB=25;
+function galleryTab(){
+  const mine=galleryItems().filter(g=>!g.sample&&(isAdmin()||g.barber===panel.barber));
+  const opts=BARBERS.slice(1);
+  return `<div class="upload">
+      <b>Subir foto o video</b>
+      <p class="meta" style="color:var(--muted);font-size:12px;margin:2px 0 12px">Fotos de cortes terminados o videos cortos (máx. ${MAX_VIDEO_MB} MB). Aparecen en la galería de la página al instante.</p>
+      ${isAdmin()?`<label>Barbero<select id="upBarber">${opts.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></label>`:''}
+      <label>Archivo<input id="upFile" type="file" accept="image/*,video/*"></label>
+      <label>Título (opcional)<input id="upTitle" maxlength="60" placeholder="Ej. Mid fade + diseño"></label>
+      <span class="err" id="upErr"></span>
+      <button class="cta full" id="upBtn" onclick="uploadMedia()">Subir</button>
+    </div>
+    <div class="slots-title" style="margin-top:26px">${isAdmin()?'Toda la galería':'Mis trabajos'} (${mine.length})</div>
+    <div class="gal" style="margin-bottom:90px">${mine.map(g=>`<div class="gal-item">
+        ${galleryMedia(g,true)}<span class="gal-cap"><b>${esc(g.title)}</b>${esc(brb(g.barber).name)}</span>
+        <button class="gal-del" onclick="askDelete('${g.id}')" aria-label="Borrar">×</button></div>`).join('')||'<p class="meta" style="color:var(--muted)">Todavía no subiste nada.</p>'}</div>`;
+}
+function compressImage(file,max,q){
+  return new Promise((res,rej)=>{
+    const img=new Image(), url=URL.createObjectURL(file);
+    img.onload=()=>{ const k=Math.min(1,max/Math.max(img.width,img.height)); const c=document.createElement('canvas');
+      c.width=Math.round(img.width*k); c.height=Math.round(img.height*k); c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg',q)); };
+    img.onerror=()=>{ URL.revokeObjectURL(url); rej(new Error('imagen')); };
+    img.src=url;
+  });
+}
+const fileToDataURL=f=>new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(f); });
+async function uploadMedia(){
+  const f=$('#upFile').files[0], err=m=>{$('#upErr').textContent=m;};
+  const barber=isAdmin()?($('#upBarber')||{}).value:panel.barber;
+  const title=$('#upTitle').value.trim().slice(0,60);
+  if(!barber) return err('Primero agrega un barbero');
+  if(!f) return err('Elige una foto o un video');
+  const isVid=/^video\//.test(f.type), isImg=/^image\//.test(f.type);
+  if(!isVid&&!isImg) return err('Solo fotos o videos');
+  if(isVid&&f.size>MAX_VIDEO_MB*1024*1024) return err(`El video pesa más de ${MAX_VIDEO_MB} MB. Recórtalo o súbelo más corto.`);
+  const btn=$('#upBtn'); btn.disabled=true; btn.textContent='Preparando…';
+  try{
+    const id='G'+Date.now().toString(36).toUpperCase();
+    if(!APPS_SCRIPT_URL){
+      if(isVid) demoVideos.unshift({id,barber,title:title||'Video',video:URL.createObjectURL(f)});
+      else { demoGallery.unshift({id,barber,title:title||'Corte',src:await compressImage(f,900,.8)});
+        if(!saveDemoGallery()){ demoGallery.shift(); throw new Error('espacio'); } }
+    } else {
+      const data=isImg?await compressImage(f,1600,.85):await fileToDataURL(f);
+      const mime=isImg?'image/jpeg':(f.type||'video/mp4');
+      btn.textContent='Subiendo…';
+      const r=await api('subir',{rol:panel.rol,barber,pin:panel.pin,mime,title,data:data.split(',')[1]});
+      if(panelExpired(r)) return;
+      if(!r.ok) throw new Error(r.error);
+      if(r.item) remoteGallery.unshift(r.item);
+      loadRemote();
+    }
+    render(false); toast('¡Listo! Ya aparece en la galería');
+  }catch(e){
+    btn.disabled=false; btn.textContent='Subir';
+    err({espacio:'En modo demo no hay más espacio. Borra alguna foto.',formato_invalido:'Formato no permitido (usa JPG, PNG, MP4 o MOV).',archivo_muy_grande:'El archivo es muy grande.',red:'Sin conexión. Intenta de nuevo.',imagen:'No se pudo leer la foto.'}[e.message]||'No se pudo subir. Intenta de nuevo.');
+  }
+}
+function askDelete(id){
+  const g=galleryItems().find(x=>x.id===id); if(!g) return;
+  openModal(`<h3 style="font-size:20px;margin-bottom:8px">¿Borrar este trabajo?</h3>
+    <p class="sub" style="color:var(--muted);font-size:14px">"${esc(g.title)}" de ${esc(brb(g.barber).name)} dejará de verse en la galería.</p>
+    <div style="display:flex;gap:10px;margin-top:18px"><button class="cta ghost" onclick="closeModal()">Cancelar</button><button class="cta" onclick="deleteMedia('${id}')">Borrar</button></div>`);
+}
+async function deleteMedia(id){
+  if(!APPS_SCRIPT_URL){
+    demoGallery=demoGallery.filter(g=>g.id!==id); demoVideos=demoVideos.filter(g=>g.id!==id); saveDemoGallery();
+  } else {
+    const r=await api('borrar_archivo',{rol:panel.rol,barber:panel.barber,pin:panel.pin,id});
+    if(panelExpired(r)) return closeModal();
+    if(!r.ok&&r.error!=='no_existe'){ closeModal(); return toast('No se pudo borrar'); }
+    remoteGallery=remoteGallery.filter(g=>g.id!==id); loadRemote();
+  }
+  closeModal(); render(false); toast('Borrado');
 }
 
 /* ---------- Acciones ---------- */
@@ -1015,13 +1276,6 @@ function waLink(b){
   if(SENA_BS&&!wasResched) msg+=`\n\nQuiero pagar la seña de Bs ${SENA_BS} para asegurar mi cita. ¿Me pasan el QR?`;
   return `https://wa.me/${BARBERIA_WA}?text=${encodeURIComponent(msg)}`;
 }
-function onPin(el){
-  el.value=el.value.replace(/\D/g,'').slice(0,4);
-  if(el.value.length<4) return;
-  if(el.value===PANEL_PIN){ adminOk=true; try{sessionStorage.setItem('bekim_admin','1')}catch(e){} render(); toast('Panel desbloqueado'); }
-  else { $('#pinErr').textContent='PIN incorrecto'; el.value=''; }
-}
-function lockPanel(){ adminOk=false; try{sessionStorage.removeItem('bekim_admin')}catch(e){} go('home'); }
 async function cancelB(id){
   const b=bookings.find(x=>x.id===id);
   if(APPS_SCRIPT_URL){

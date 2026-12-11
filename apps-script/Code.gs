@@ -9,17 +9,16 @@
  *  - Horarios bloqueados: lo que el dueño anote en la hoja "Bloqueos" desaparece de la página.
  *  - Reseñas: guarda las calificaciones en la hoja "Reseñas" (se ocultan poniendo NO en "publicar").
  *  - Agenda del día: cada mañana manda por correo las citas del día a cada barbero.
+ *  - Barberos: el administrador los agrega/edita desde el panel de la página (hoja "Barberos").
+ *  - Galería: cada barbero sube sus fotos y videos desde el panel (se guardan en Google Drive).
  *
  * Instalación: ver apps-script/INSTALAR.md
  */
 
 // ===================== CONFIGURACIÓN =====================
-// Correo de Google (Gmail) de cada barbero. Los ids deben coincidir con los de la página.
-const BARBEROS = {
-  diego: { nombre: 'Diego', email: '' },
-  marco: { nombre: 'Marco', email: '' },
-  luis:  { nombre: 'Luis',  email: '' }
-};
+// PIN del administrador (4 a 8 números). Con él se entra al panel para manejar barberos, galería y agenda.
+// Los barberos, sus PIN y sus correos se manejan desde el panel de la página (hoja "Barberos").
+const ADMIN_PIN = '';
 const CALENDAR_ID = 'primary';   // 'primary' = calendario principal de la cuenta que instala el script
 const LUGAR = 'BEKIM. Hair Concept, F78C+XPQ, Tarija, Bolivia';
 const TZ = 'America/La_Paz';
@@ -28,10 +27,13 @@ const PREMIO_DESCUENTO_BS = 40;  // descuento del premio (Bs 40 = corte clásico
 const HORA_AGENDA = 7;           // hora del correo diario con la agenda (0-23)
 // ========================================================
 
-const H_RES = 'Reservas', H_BLO = 'Bloqueos', H_RSN = 'Reseñas';
+const H_RES = 'Reservas', H_BLO = 'Bloqueos', H_RSN = 'Reseñas', H_BAR = 'Barberos', H_GAL = 'Galeria';
 const COL_RES = ['id', 'fecha', 'hora', 'barbero', 'servicio', 'minutos', 'precio', 'descuento', 'cliente', 'celular', 'nota', 'estado', 'premio', 'eventId', 'actualizado'];
 const COL_BLO = ['dia', 'desde', 'hasta', 'barbero', 'motivo'];
 const COL_RSN = ['fecha', 'reserva', 'barbero', 'estrellas', 'comentario', 'nombre', 'celular', 'publicar'];
+const COL_BAR = ['id', 'nombre', 'especialidad', 'pin', 'email', 'activo', 'orden'];
+const COL_GAL = ['id', 'barbero', 'tipo', 'archivo', 'titulo', 'fecha', 'visible'];
+const MAX_MB = 25;   // tamaño máximo por archivo subido
 const DIAS = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
 
 // ==================== API para la página ====================
@@ -45,7 +47,9 @@ function doGet(e) {
     taken: reservas.filter(r => activa_(r) && r.fecha >= hoy)
       .map(r => ({ id: r.id, date: r.fecha, time: r.hora, barber: r.barbero, min: Number(r.minutos) || 30 })),
     blocks: bloqueos_(),
-    reviews: resenasPublicas_()
+    reviews: resenasPublicas_(),
+    barbers: barberos_().map(b => ({ id: b.id, name: b.nombre, role: b.especialidad })),
+    gallery: galeria_()
   };
   const phone = e && e.parameter && String(e.parameter.phone || '').replace(/\D/g, '');
   if (phone && /^[67]\d{7}$/.test(phone)) out.loyalty = fidelidad_(phone, reservas);
@@ -62,6 +66,11 @@ function doPost(e) {
     if (d.action === 'cancelar') return json_(cancelar_(String(d.id), soloDigitos_(d.phone)));
     if (d.action === 'reprogramar') return json_(reprogramar_(limpiar_(d.booking)));
     if (d.action === 'resena') return json_(resena_(d));
+    if (d.action === 'login') return json_(login_(d));
+    if (d.action === 'guardar_barbero') return json_(guardarBarbero_(d));
+    if (d.action === 'subir') return json_(subir_(d));
+    if (d.action === 'borrar_archivo') return json_(borrarArchivo_(d));
+    if (d.action === 'agenda') return json_(agendaPanel_(d));
     return json_({ ok: false, error: 'accion_desconocida' });
   } catch (err) {
     return json_({ ok: false, error: String(err.message || err) });
@@ -73,7 +82,7 @@ function doPost(e) {
 // ==================== Reservas ====================
 
 function crear_(b, quierePremio) {
-  if (!BARBEROS[b.barber]) return { ok: false, error: 'barbero_invalido' };
+  if (!barbero_(b.barber)) return { ok: false, error: 'barbero_invalido' };
   if (ocupado_(b.date, b.time, b.barber, b.min, null)) return { ok: false, error: 'ocupado' };
   let descuento = 0;
   if (quierePremio) {
@@ -99,7 +108,7 @@ function reprogramar_(b) {
   const f = buscar_(b.id);
   if (!f) return { ok: false, error: 'no_existe' };
   if (soloDigitos_(f.row.celular) !== b.phone) return { ok: false, error: 'no_autorizado' };
-  if (!BARBEROS[b.barber]) return { ok: false, error: 'barbero_invalido' };
+  if (!barbero_(b.barber)) return { ok: false, error: 'barbero_invalido' };
   if (ocupado_(b.date, b.time, b.barber, b.min, b.id)) return { ok: false, error: 'ocupado' };
   borrarEvento_(f.row.eventId);
   const ev = crearEvento_(b, Number(f.row.descuento) || 0);
@@ -173,8 +182,8 @@ function normHora_(v) {
 function normBarbero_(v) {
   const s = String(v || '').trim().toLowerCase();
   if (!s || s === 'todos') return 'todos';
-  const id = Object.keys(BARBEROS).find(k => k === s || BARBEROS[k].nombre.toLowerCase() === s);
-  return id || 'todos';
+  const br = barberos_(true).find(b => b.id === s || b.nombre.toLowerCase() === s);
+  return br ? br.id : 'todos';
 }
 
 // ==================== Reseñas ====================
@@ -209,10 +218,9 @@ function enviarAgendaDiaria() {
   const hoy = hoy_();
   const citas = filas_(H_RES, COL_RES).filter(r => r.fecha === hoy && activa_(r)).sort((a, b) => a.hora < b.hora ? -1 : 1);
   const fechaTxt = Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy');
-  Object.keys(BARBEROS).forEach(id => {
-    const br = BARBEROS[id];
+  barberos_().forEach(br => {
     if (!br.email) return;
-    const mias = citas.filter(c => c.barbero === id);
+    const mias = citas.filter(c => c.barbero === br.id);
     const asunto = mias.length ? `Tu agenda de hoy (${fechaTxt}): ${mias.length} cita${mias.length > 1 ? 's' : ''}` : `Hoy (${fechaTxt}) no tienes citas reservadas`;
     MailApp.sendEmail({ to: br.email, subject: 'BEKIM. ' + asunto, htmlBody: agendaHtml_('Hola ' + br.nombre + ', esta es tu agenda de hoy', mias, false) });
   });
@@ -225,7 +233,7 @@ function agendaHtml_(titulo, citas, conBarbero) {
   const esc = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const filas = citas.map(c => `<tr>
       <td style="padding:8px;border-bottom:1px solid #eee;font-weight:bold">${esc(c.hora)}</td>
-      ${conBarbero ? `<td style="padding:8px;border-bottom:1px solid #eee">${esc((BARBEROS[c.barbero] || {}).nombre || c.barbero)}</td>` : ''}
+      ${conBarbero ? `<td style="padding:8px;border-bottom:1px solid #eee">${esc((barbero_(c.barbero, true) || {}).nombre || c.barbero)}</td>` : ''}
       <td style="padding:8px;border-bottom:1px solid #eee">${esc(c.cliente)}<br><a href="https://wa.me/591${soloDigitos_(c.celular)}">+591 ${esc(soloDigitos_(c.celular))}</a></td>
       <td style="padding:8px;border-bottom:1px solid #eee">${esc(c.servicio)}${c.premio === 'SI' ? ' <b>(premio fidelidad)</b>' : ''}${c.nota ? '<br><i>' + esc(c.nota) + '</i>' : ''}</td>
     </tr>`).join('');
@@ -236,12 +244,137 @@ function agendaHtml_(titulo, citas, conBarbero) {
   return `<div style="font-family:Arial,sans-serif;max-width:600px"><h2 style="font-weight:900">BEKIM.</h2><p>${esc(titulo)}:</p>${tabla}<p style="color:#888;font-size:12px">Enviado automáticamente por el sistema de reservas.</p></div>`;
 }
 
+// ==================== Barberos (los maneja el administrador) ====================
+
+/** Barberos activos (o todos con incluirInactivos), ordenados. */
+function barberos_(incluirInactivos) {
+  return filas_(H_BAR, COL_BAR)
+    .filter(r => r.id && (incluirInactivos || String(r.activo).toUpperCase() !== 'NO'))
+    .sort((a, b) => (Number(a.orden) || 99) - (Number(b.orden) || 99))
+    .map(r => ({ id: r.id, nombre: r.nombre, especialidad: r.especialidad, pin: soloDigitos_(r.pin), email: String(r.email || '').trim(), activo: String(r.activo).toUpperCase() !== 'NO', orden: r.orden }));
+}
+function barbero_(id, incluirInactivos) { return barberos_(incluirInactivos).find(b => b.id === id) || null; }
+
+/** Verifica PIN. rol 'admin' o 'barbero' (con barber = id). Bloquea tras varios intentos fallidos. */
+function verificar_(rol, barber, pin) {
+  const cache = CacheService.getScriptCache();
+  const clave = 'fallos_' + rol + '_' + (barber || '');
+  const fallos = Number(cache.get(clave) || 0);
+  if (fallos >= 8) return { ok: false, error: 'bloqueado' };
+  pin = soloDigitos_(pin);
+  let ok = false;
+  if (rol === 'admin') ok = !!ADMIN_PIN && pin === ADMIN_PIN;
+  if (rol === 'barbero') { const b = barbero_(String(barber || '')); ok = !!b && !!b.pin && pin === b.pin; }
+  if (!ok) { cache.put(clave, String(fallos + 1), 900); return { ok: false, error: 'pin_incorrecto' }; }
+  cache.remove(clave);
+  return { ok: true };
+}
+function login_(d) {
+  const v = verificar_(d.rol, d.barber, d.pin);
+  if (!v.ok) return v;
+  const out = { ok: true, rol: d.rol };
+  if (d.rol === 'admin') out.barbers = barberos_(true).map(b => ({ id: b.id, name: b.nombre, role: b.especialidad, email: b.email, hasPin: !!b.pin, active: b.activo }));
+  return out;
+}
+/** El admin crea o edita un barbero. */
+function guardarBarbero_(d) {
+  const v = verificar_('admin', '', d.pin);
+  if (!v.ok) return v;
+  const b = d.barber || {};
+  const nombre = String(b.name || '').trim().slice(0, 40);
+  if (nombre.length < 2) return { ok: false, error: 'nombre_invalido' };
+  const pinB = soloDigitos_(b.pin);
+  if (pinB && !/^\d{4,8}$/.test(pinB)) return { ok: false, error: 'pin_invalido' };
+  const email = String(b.email || '').trim().slice(0, 80);
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: 'email_invalido' };
+  const sh = hoja_(H_BAR, COL_BAR);
+  const filas = filas_(H_BAR, COL_BAR);
+  let i = b.id ? filas.findIndex(r => r.id === b.id) : -1;
+  if (i < 0) {
+    const base = nombre.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '').slice(0, 12) || 'barbero';
+    let id = base, n = 2;
+    while (filas.some(r => r.id === id)) id = base + n++;
+    sh.appendRow([id, nombre, String(b.role || '').slice(0, 40), "'" + (pinB || ''), email, 'SI', filas.length + 1]);
+    return { ok: true, id: id };
+  }
+  const fila = i + 2, set = (c, v) => sh.getRange(fila, COL_BAR.indexOf(c) + 1).setValue(v);
+  set('nombre', nombre); set('especialidad', String(b.role || '').slice(0, 40)); set('email', email);
+  if (pinB) set('pin', "'" + pinB);
+  if (typeof b.active === 'boolean') set('activo', b.active ? 'SI' : 'NO');
+  return { ok: true, id: b.id };
+}
+
+// ==================== Galería (cada barbero sube lo suyo) ====================
+
+function carpeta_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('CARPETA_GALERIA');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  const f = DriveApp.createFolder('BEKIM Galería');
+  props.setProperty('CARPETA_GALERIA', f.getId());
+  return f;
+}
+function galeria_() {
+  return filas_(H_GAL, COL_GAL)
+    .filter(r => r.archivo && String(r.visible).toUpperCase() !== 'NO')
+    .reverse().slice(0, 60)
+    .map(r => r.tipo === 'video'
+      ? { id: r.id, barber: r.barbero, title: r.titulo, video: 'https://drive.google.com/file/d/' + r.archivo + '/preview', thumb: 'https://drive.google.com/thumbnail?id=' + r.archivo + '&sz=w600' }
+      : { id: r.id, barber: r.barbero, title: r.titulo, src: 'https://lh3.googleusercontent.com/d/' + r.archivo + '=w1200', thumb: 'https://lh3.googleusercontent.com/d/' + r.archivo + '=w600' });
+}
+/** Sube una foto o video. Lo puede hacer el barbero (con su PIN) o el admin (para cualquier barbero). */
+function subir_(d) {
+  const esAdmin = d.rol === 'admin';
+  const v = verificar_(esAdmin ? 'admin' : 'barbero', d.barber, d.pin);
+  if (!v.ok) return v;
+  const barber = String(d.barber || '');
+  if (!barbero_(barber)) return { ok: false, error: 'barbero_invalido' };
+  const mime = String(d.mime || '');
+  const tipo = /^video\/(mp4|quicktime|webm)$/.test(mime) ? 'video' : /^image\/(jpeg|png|webp)$/.test(mime) ? 'foto' : '';
+  if (!tipo) return { ok: false, error: 'formato_invalido' };
+  const bytes = Utilities.base64Decode(String(d.data || ''));
+  if (!bytes.length || bytes.length > MAX_MB * 1024 * 1024) return { ok: false, error: 'archivo_muy_grande' };
+  const titulo = String(d.title || '').trim().slice(0, 60) || (tipo === 'video' ? 'Video' : 'Corte');
+  const id = 'G' + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 1296).toString(36).toUpperCase();
+  const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' }[mime];
+  const file = carpeta_().createFile(Utilities.newBlob(bytes, mime, barber + '-' + id + '.' + ext));
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  hoja_(H_GAL, COL_GAL).appendRow([id, barber, tipo, file.getId(), titulo, "'" + hoy_(), 'SI']);
+  return { ok: true, item: galeria_().find(g => g.id === id) };
+}
+/** Borra una foto o video: el barbero solo los suyos, el admin cualquiera. */
+function borrarArchivo_(d) {
+  const esAdmin = d.rol === 'admin';
+  const v = verificar_(esAdmin ? 'admin' : 'barbero', d.barber, d.pin);
+  if (!v.ok) return v;
+  const filas = filas_(H_GAL, COL_GAL);
+  const i = filas.findIndex(r => r.id === String(d.id));
+  if (i < 0) return { ok: false, error: 'no_existe' };
+  if (!esAdmin && filas[i].barbero !== String(d.barber)) return { ok: false, error: 'no_autorizado' };
+  try { DriveApp.getFileById(filas[i].archivo).setTrashed(true); } catch (e) {}
+  hoja_(H_GAL, COL_GAL).getRange(i + 2, COL_GAL.indexOf('visible') + 1).setValue('NO');
+  return { ok: true };
+}
+
+/** Citas de un día para el panel (admin: todas; barbero: las suyas). */
+function agendaPanel_(d) {
+  const esAdmin = d.rol === 'admin';
+  const v = verificar_(esAdmin ? 'admin' : 'barbero', d.barber, d.pin);
+  if (!v.ok) return v;
+  const fecha = /^\d{4}-\d{2}-\d{2}$/.test(String(d.fecha)) ? String(d.fecha) : hoy_();
+  const citas = filas_(H_RES, COL_RES)
+    .filter(r => r.fecha === fecha && r.estado !== 'cancelada' && (esAdmin || r.barbero === String(d.barber)))
+    .map(r => ({ id: r.id, date: r.fecha, time: r.hora, barber: r.barbero, service: r.servicio, min: Number(r.minutos) || 30,
+      price: Number(r.precio) || 0, descuento: Number(r.descuento) || 0, name: r.cliente, phone: soloDigitos_(r.celular), note: r.nota, estado: r.estado }));
+  return { ok: true, citas: citas };
+}
+
 // ==================== Calendario ====================
 
 function crearEvento_(b, descuento) {
   const inicio = new Date(b.date + 'T' + b.time + ':00-04:00');   // Bolivia: UTC-4 todo el año
   const fin = new Date(inicio.getTime() + b.min * 60000);
-  const barbero = BARBEROS[b.barber];
+  const barbero = barbero_(b.barber);
   const titulo = `${b.service} · ${b.name} (${barbero.nombre})${descuento ? ' · PREMIO' : ''}`;
   const descripcion = [
     'Reserva ' + b.id,
@@ -283,6 +416,8 @@ function hoja_(nombre, columnas) {
       sh.getRange('D1').setNote('Nombre del barbero o "todos".');
     }
     if (nombre === H_RSN) sh.getRange('H1').setNote('Pon NO para que la reseña no se muestre en la página.');
+    if (nombre === H_BAR) sh.getRange('A1').setNote('Los barberos se manejan desde el panel de la página (entrando con el PIN de administrador).');
+    if (nombre === H_GAL) sh.getRange('G1').setNote('Pon NO para ocultar una foto o video de la página.');
     if (nombre === H_RES) sh.getRange('L1').setNote('confirmada, atendida, cancelada o no_vino. "no_vino" no suma sello de fidelidad y libera el horario.');
   }
   return sh;
@@ -326,10 +461,12 @@ function json_(obj) {
 
 /** Ejecútala UNA vez desde el editor: crea las hojas, pide permisos y programa el correo diario. */
 function configurar() {
-  hoja_(H_RES, COL_RES); hoja_(H_BLO, COL_BLO); hoja_(H_RSN, COL_RSN);
+  if (!/^\d{4,8}$/.test(ADMIN_PIN)) throw new Error('Primero pon un PIN de administrador (4 a 8 números) en ADMIN_PIN, arriba del todo.');
+  hoja_(H_RES, COL_RES); hoja_(H_BLO, COL_BLO); hoja_(H_RSN, COL_RSN); hoja_(H_BAR, COL_BAR); hoja_(H_GAL, COL_GAL);
+  carpeta_();
   ScriptApp.getProjectTriggers()
     .filter(t => t.getHandlerFunction() === 'enviarAgendaDiaria')
     .forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('enviarAgendaDiaria').timeBased().atHour(HORA_AGENDA).everyDays(1).inTimezone(TZ).create();
-  Logger.log('Listo. Calendario: ' + calendario_().getName() + '. Correo diario a las ' + HORA_AGENDA + ':00.');
+  Logger.log('Listo. Calendario: ' + calendario_().getName() + '. Correo diario a las ' + HORA_AGENDA + ':00. Carpeta de la galería: ' + carpeta_().getUrl());
 }

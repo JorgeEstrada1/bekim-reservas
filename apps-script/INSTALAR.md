@@ -1,39 +1,40 @@
-# Conectar las reservas con Google Calendar
+# Instalar la parte de Google (una sola vez, ~10 minutos)
 
-Cuando un cliente reserva en la página:
+Con esto, la página deja el modo demo y funciona de verdad:
 
-1. La reserva se guarda en una **hoja de Google** ("Reservas").
-2. Se crea la cita en el **Google Calendar** de la barbería y se **invita al barbero** que la atiende, así le aparece en su calendario con aviso.
-3. Si el cliente reprograma o cancela, la hoja y el calendario se actualizan solos.
-4. La página bloquea los horarios ya ocupados aunque se hayan reservado desde otro celular.
-5. **Fidelidad:** cuenta los cortes de cada cliente por su celular; el corte número 10 tiene Bs 40 de descuento.
-6. **Bloqueos:** lo que el dueño anote en la hoja **Bloqueos** (almuerzo, día libre, vacaciones) desaparece de la página.
-7. **Reseñas:** las calificaciones llegan a la hoja **Reseñas** y se muestran en la página.
-8. **Agenda diaria:** cada mañana a las 7:00, cada barbero recibe por correo sus citas del día, y el dueño la agenda completa.
+- Las reservas se guardan en una **hoja de Google** y llegan al **Google Calendar** de cada barbero.
+- Reprogramar y cancelar actualiza la hoja y el calendario.
+- Los horarios ocupados se bloquean aunque se hayan reservado desde otro celular.
+- **Fidelidad:** el corte número 10 de cada cliente tiene Bs 40 de descuento.
+- **Bloqueos:** almuerzos, días libres y feriados desde la hoja **Bloqueos**.
+- **Reseñas:** llegan a la hoja **Reseñas** y se muestran en la página.
+- **Agenda diaria:** a las 7:00 cada barbero recibe por correo sus citas del día.
+- **Barberos:** el administrador los agrega, edita o da de baja desde el **Panel** de la página.
+- **Galería:** cada barbero entra al Panel con su PIN y sube sus fotos y videos (se guardan en Google Drive).
 
-Es gratis y no necesita servidor. Se instala una sola vez, unos 10 minutos.
+Usa la **cuenta de Google de la barbería**: las citas, la hoja y las fotos quedan a su nombre.
 
 ## 1. Crear la hoja
 
-Con la **cuenta de Google de la barbería** (la que va a tener el calendario principal), abre **sheets.new** y ponle de nombre `BEKIM Reservas`.
+Abre **sheets.new** y ponle de nombre `BEKIM Reservas`.
 
 ## 2. Pegar el código
 
 1. En la hoja: **Extensiones → Apps Script**.
 2. Borra todo lo que aparece y pega el contenido de `Code.gs`.
-3. Arriba, en `BARBEROS`, pon el Gmail de cada barbero, por ejemplo:
+3. Arriba del todo, en `ADMIN_PIN`, pon el PIN del administrador (4 a 8 números), por ejemplo:
    ```js
-   diego: { nombre: 'Diego', email: 'diego.bekim@gmail.com' },
+   const ADMIN_PIN = '482913';
    ```
-   Si un barbero no tiene Gmail, déjalo vacío: sus citas igual quedan en el calendario de la barbería.
+   Ese PIN es para entrar al Panel como administrador. No lo compartas con los barberos: cada uno tendrá el suyo.
 4. Guarda (ícono del disquete).
 
 ## 3. Dar permisos
 
 1. En la barra de arriba elige la función **configurar** y toca **Ejecutar**.
-2. Google pide permisos: **Revisar permisos** → elige la cuenta → **Configuración avanzada** → **Ir a ... (no seguro)** → **Permitir**.
-   (Sale "no seguro" porque el script es tuyo y no está verificado por Google; es normal.)
-3. En la hoja aparecen tres pestañas nuevas: **Reservas**, **Bloqueos** y **Reseñas**, y queda programado el correo diario de las 7:00.
+2. Google pide permisos: **Revisar permisos** → elige la cuenta de la barbería → **Configuración avanzada** → **Ir a … (no seguro)** → **Permitir**.
+   Sale "no seguro" porque el script es de la barbería y Google no lo revisó; es normal. Pide acceso a la hoja, al calendario, al correo (para la agenda diaria) y a Drive (para la galería).
+3. En la hoja aparecen las pestañas **Reservas, Bloqueos, Reseñas, Barberos y Galeria**, en Drive se crea la carpeta **BEKIM Galería** y queda programado el correo de las 7:00.
 
 ## 4. Publicarlo
 
@@ -44,15 +45,21 @@ Con la **cuenta de Google de la barbería** (la que va a tener el calendario pri
 
 ## 5. Conectar la página
 
-En `index.html`, pega la URL aquí:
+En `index.html` pega la URL:
 
 ```js
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/XXXX/exec';
 ```
 
-Sube el cambio a GitHub y listo. Desde ese momento la página deja de usar los datos de ejemplo y guarda las reservas reales.
+Sube el cambio a GitHub. Desde ese momento la página deja los datos de ejemplo.
 
-## Uso diario (para el dueño)
+## 6. Agregar a los barberos
+
+1. En la página: **Panel → Administrador** y entra con el `ADMIN_PIN`.
+2. Pestaña **Barberos → + Agregar barbero**: nombre, especialidad, su Gmail y un PIN para él.
+3. Pásale a cada barbero su PIN. Con él entra a **Panel → Barbero** para ver su agenda y subir sus fotos y videos.
+
+## Uso diario (dueño)
 
 **Bloquear horarios** — en la pestaña **Bloqueos**, una fila por bloqueo:
 
@@ -64,24 +71,24 @@ Sube el cambio a GitHub y listo. Desde ese momento la página deja de usar los d
 
 - **dia:** una fecha (2026-12-25), un día de la semana (lunes, martes…) o `todos`.
 - **desde / hasta:** vacío = el día completo.
-- **barbero:** el nombre del barbero o `todos`.
-- Para quitar el bloqueo, borra la fila.
+- **barbero:** su nombre o `todos`. Para quitar el bloqueo, borra la fila.
 
-**Si un cliente no vino:** en **Reservas**, cambia su **estado** a `no_vino`. Esa cita no suma sello de fidelidad.
+**Si un cliente no vino:** en **Reservas**, cambia su **estado** a `no_vino` (no suma sello de fidelidad).
 
-**Ocultar una reseña:** en **Reseñas**, pon `NO` en la columna **publicar**.
+**Ocultar una reseña o una foto:** pon `NO` en la columna **publicar** (Reseñas) o **visible** (Galeria). También se pueden borrar fotos desde el Panel.
 
 ## Para los barberos
 
 - La primera cita les llega como invitación por correo. En Google Calendar → Configuración → **Agregar invitaciones a mi calendario: Siempre**, así todas aparecen solas.
-- Cada cita trae el nombre del cliente, su celular, un enlace directo a su WhatsApp, el servicio y la nota (y si usa su premio de fidelidad).
-- Cada mañana a las 7:00 les llega un correo con su agenda del día. La hora se cambia en `HORA_AGENDA`; después de cambiarla, ejecuta **configurar** otra vez.
+- Cada cita trae el nombre del cliente, su celular, un enlace a su WhatsApp, el servicio y la nota.
+- Las fotos se comprimen solas; los videos pueden pesar hasta 25 MB.
 
 ## Si cambias el código después
 
 **Implementar → Gestionar implementaciones → lápiz (editar) → Versión: Nueva versión → Implementar.** La URL no cambia.
 
-## A tener en cuenta
+## Seguridad
 
-- Cualquiera con la URL podría crear reservas, igual que con un formulario público. Para cancelar o reprogramar se pide el celular con el que se reservó.
-- Google permite unas 5.000 citas de calendario por día en cuentas gratis: sobra para una barbería.
+- Los PIN se revisan en Google, no en la página. Después de 8 intentos fallidos, ese acceso se bloquea 15 minutos.
+- Cualquiera con la URL podría crear reservas, igual que con un formulario público. Para cancelar, reprogramar o calificar se pide el celular con el que se reservó.
+- Las fotos y videos de la carpeta BEKIM Galería quedan visibles para cualquiera con el enlace (así se muestran en la página).

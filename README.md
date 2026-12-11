@@ -12,7 +12,8 @@ Frontend de demostración del sistema de reservas para la barbería BEKIM. Hair 
 - **Confirmación por WhatsApp:** al reservar, un botón abre WhatsApp con los datos de la cita para enviarlos a la barbería.
 - **BEKIM. Club (fidelidad):** cada corte suma un sello al celular del cliente; el corte 10 tiene Bs 40 de descuento, que se aplica al reservar.
 - **Seña por WhatsApp:** al confirmar, el cliente envía la reserva al WhatsApp de la barbería y pide el QR para la seña (`SENA_BS`, 0 = sin seña).
-- **Galería de trabajos:** fotos y videos por barbero, con botón para reservar con ese barbero. Las fotos van en `galeria/` y se listan en `GALERIA`.
+- **Galería de trabajos:** cada barbero entra al Panel con su PIN y sube sus fotos y videos desde el celular (se guardan en Google Drive); botón para reservar con ese barbero.
+- **Barberos administrables:** el administrador agrega, edita o da de baja barberos (nombre, especialidad, Gmail y PIN) desde el Panel.
 - **Reseñas:** después de la cita, el cliente califica con estrellas desde "Mis reservas"; el promedio aparece en cada barbero.
 - **Horarios bloqueados:** almuerzos, días libres y feriados desde la hoja de Google (en demo: almuerzo de Marco 13:00–14:00).
 - **App instalable:** se agrega a la pantalla de inicio del celular con el ícono de BEKIM. (Android e iPhone).
@@ -28,7 +29,7 @@ Con el backend de `apps-script/` (Google Apps Script, gratis), cada reserva se g
 Al inicio del `<script>` en `index.html`:
 
 - `BARBERIA_WA`: número de WhatsApp de la barbería (59157888461).
-- `PANEL_PIN`: PIN del panel (demo: 1234).
+- `DEMO_ADMIN_PIN`: PIN de administrador solo en modo demo (1234). El real va en `ADMIN_PIN` dentro de `apps-script/Code.gs`.
 - `APPS_SCRIPT_URL`: URL del Apps Script. Vacío = modo demo (todo se guarda en el navegador).
 
 ## Cómo verlo
