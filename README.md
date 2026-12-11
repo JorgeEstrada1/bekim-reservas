@@ -12,12 +12,17 @@ Frontend de demostración del sistema de reservas para la barbería BEKIM. Hair 
 - **Confirmación por WhatsApp:** al reservar, un botón abre WhatsApp con los datos de la cita para enviarlos a la barbería.
 - **Panel de la barbería (con PIN):** agenda por día y por barbero, citas, ingreso estimado, ocupación y confirmación de citas pendientes.
 
+## Citas en el Google Calendar de cada barbero
+
+Con el backend de `apps-script/` (Google Apps Script, gratis), cada reserva se guarda en una hoja de Google y se agrega al Google Calendar del barbero que la atiende. Reprogramar o cancelar también actualiza el calendario. Instalación paso a paso: [`apps-script/INSTALAR.md`](apps-script/INSTALAR.md).
+
 ## Configuración
 
 Al inicio del `<script>` en `index.html`:
 
 - `BARBERIA_WA`: número de WhatsApp de la barbería (59157888461).
 - `PANEL_PIN`: PIN del panel (demo: 1234).
+- `APPS_SCRIPT_URL`: URL del Apps Script. Vacío = modo demo (todo se guarda en el navegador).
 
 ## Cómo verlo
 

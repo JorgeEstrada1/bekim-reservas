@@ -253,6 +253,8 @@ const BARBERS = [
 /* Configuración de la barbería: reemplazar por los datos reales */
 const BARBERIA_WA = '59157888461';   // WhatsApp de la barbería (591 + número)
 const PANEL_PIN  = '1234';           // PIN del panel (demo)
+// URL del Apps Script (ver apps-script/INSTALAR.md). Vacío = modo demo, todo queda en el navegador.
+const APPS_SCRIPT_URL = '';
 const OPEN = (()=>{const r=[];for(let h=9;h<21;h++){r.push(String(h).padStart(2,'0')+':00',String(h).padStart(2,'0')+':30');}return r;})(); // 09:00 a 20:30
 const DAYS = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
 const MONTHS = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -277,7 +279,7 @@ function seedBookings(){
   return out;
 }
 let bookings;
-try{ bookings = JSON.parse(localStorage.getItem('bekim_bookings')) || seedBookings(); }catch(e){ bookings = seedBookings(); }
+try{ bookings = JSON.parse(localStorage.getItem('bekim_bookings')) || (APPS_SCRIPT_URL?[]:seedBookings()); }catch(e){ bookings = APPS_SCRIPT_URL?[]:seedBookings(); }
 const save = () => { try{ localStorage.setItem('bekim_bookings', JSON.stringify(bookings)); }catch(e){} };
 
 let view='home', step=0;
@@ -354,10 +356,34 @@ const svc = id => SERVICES.find(s=>s.id===id);
 const brb = id => BARBERS.find(b=>b.id===id);
 const fmtDate = s => { const d=new Date(s+'T00:00'); return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`; };
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2200); }
+/* ---------- Conexión con Google (Apps Script) ---------- */
+let remoteTaken=[], lastLoad=0, saving=false;
+const toMin=t=>{const [h,m]=t.split(':').map(Number);return h*60+m;};
+function loadTaken(){
+  if(!APPS_SCRIPT_URL) return;
+  lastLoad=Date.now();
+  fetch(APPS_SCRIPT_URL).then(r=>r.json()).then(d=>{
+    if(d&&d.ok){ remoteTaken=d.taken||[]; if(view==='book'&&step===2) render(false); }
+  }).catch(()=>{});
+}
+function api(action,data){
+  return fetch(APPS_SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action},data))})
+    .then(r=>r.json()).catch(()=>({ok:false,error:'red'}));
+}
+function toRemote(b){
+  const s=svc(b.service);
+  return {id:b.id,date:b.date,time:b.time,barber:b.barber,service:s.name,min:s.min,price:s.price,name:b.name,phone:b.phone,note:b.note||''};
+}
+function busyBarbers(date,time){
+  const t=toMin(time), set=new Set();
+  bookings.forEach(b=>{ if(b.date===date&&b.time===time&&b.status!=='off') set.add(b.barber); });
+  remoteTaken.forEach(r=>{ if(r.date===date&&toMin(r.time)<=t&&t<toMin(r.time)+(r.min||30)) set.add(r.barber); });
+  return set;
+}
 function slotTaken(date,time,barberId){
-  const active=bookings.filter(b=>b.date===date&&b.time===time&&b.status!=='off');
-  if(barberId==='any') return active.length>=3;
-  return active.some(b=>b.barber===barberId);
+  const busy=busyBarbers(date,time);
+  if(barberId==='any') return busy.size>=BARBERS.length-1;
+  return busy.has(barberId);
 }
 function slotPast(date,time){
   if(date!==iso(today)) return false;
@@ -365,11 +391,12 @@ function slotPast(date,time){
   return h*60+m <= now.getHours()*60+now.getMinutes();
 }
 function canNext(){
-  return [draft.service,draft.barber,draft.date&&draft.time,!!session][step];
+  return [draft.service,draft.barber,draft.date&&draft.time,!!session&&!saving][step];
 }
 
 /* ---------- Vistas ---------- */
 function render(scroll=true){
+  if(view==='book'&&step===2&&APPS_SCRIPT_URL&&Date.now()-lastLoad>30000) loadTaken();
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.view===(view==='book'||view==='done'?'home':view)));
   const app=$('#app');
   if(view==='home') app.innerHTML=homeView();
@@ -469,7 +496,7 @@ function bookView(){
       </div>` : `<p style="color:var(--muted);font-size:14px;margin:-8px 0 16px;max-width:440px">Para guardar tu reserva solo necesitamos tu número. La próxima vez entras directo.</p>${authBox()}`;
 
   const s=svc(draft.service), b=brb(draft.barber);
-  const nextLabel = step===3?(draft.reschedId?'Guardar cambio':'Confirmar reserva'):'Continuar';
+  const nextLabel = saving?'Guardando…':step===3?(draft.reschedId?'Guardar cambio':'Confirmar reserva'):'Continuar';
   return `
   <div class="layout">
     <div>
@@ -564,6 +591,7 @@ function adminView(){
   const cols=BARBERS.slice(1).filter(b=>adminBarber==='all'||b.id===adminBarber);
   return `<div style="padding-top:28px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><div class="step-label">Administración</div><h2 class="section-title">Agenda de la barbería</h2></div><button class="small-btn" style="margin-bottom:20px" onclick="lockPanel()">Cerrar panel</button></div>
   <div class="dates">${ds.map(d=>`<button class="date ${adminDate===iso(d)?'sel':''}" ${d.getDay()===0?'disabled':''} onclick="adminDate='${iso(d)}';render()"><small>${DAYS[d.getDay()]}</small><b>${d.getDate()}</b><small>${MONTHS[d.getMonth()]}</small></button>`).join('')}</div>
+  ${APPS_SCRIPT_URL?'<div class="demo" style="margin-top:16px">Las reservas de todos los clientes llegan a la hoja de Google <b>Reservas</b> y al Google Calendar de cada barbero. Esta vista muestra las de este dispositivo.</div>':''}
   <div class="kpis">
     <div class="kpi"><small>Citas</small><b>${day.length}</b></div>
     <div class="kpi"><small>Ingreso estimado</small><b>Bs ${income}</b></div>
@@ -600,23 +628,30 @@ function pick(k,v){
 }
 function next(){ if(!canNext()) return; if(step===3) return confirmBooking(); step++; render(); }
 function back(){ if(step===0){ go('home'); return; } step--; render(); }
-function confirmBooking(){
-  if(!session) return;
-  if(draft.reschedId){
-    const old=bookings.find(x=>x.id===draft.reschedId);
-    let nb=draft.barber;
-    if(nb==='any'){ const f=BARBERS.slice(1).find(b=>!slotTaken(draft.date,draft.time,b.id)); nb=f.id; }
-    old.date=draft.date; old.time=draft.time; old.barber=nb; old.status='ok'; if(draft.note) old.note=draft.note;
-    save(); lastBooking=old; wasResched=true; view='done'; render(); return;
-  }
-  wasResched=false;
+async function confirmBooking(){
+  if(!session||saving) return;
   let barber=draft.barber;
   if(barber==='any'){
     const free=BARBERS.slice(1).find(b=>!slotTaken(draft.date,draft.time,b.id));
+    if(!free){ toast('Ese horario ya no está libre, elige otro'); step=2; draft.time=null; render(); return; }
     barber=free.id;
   }
-  const b={id:'BK'+Math.floor(2000+Math.random()*7999),date:draft.date,time:draft.time,barber,service:draft.service,name:session.name,phone:session.phone,note:draft.note,status:'ok',mine:true};
-  bookings.push(b); save(); lastBooking=b; view='done'; render();
+  const old=draft.reschedId?bookings.find(x=>x.id===draft.reschedId):null;
+  const b=old?Object.assign({},old,{date:draft.date,time:draft.time,barber,status:'ok',note:draft.note||old.note})
+            :{id:'BK'+Date.now().toString(36).slice(-6).toUpperCase(),date:draft.date,time:draft.time,barber,service:draft.service,name:session.name,phone:session.phone,note:draft.note,status:'ok',mine:true};
+  if(APPS_SCRIPT_URL){
+    saving=true; render(false);
+    const r=await api(old?'reprogramar':'crear',{booking:toRemote(b)});
+    saving=false;
+    if(!r.ok){
+      if(r.error==='ocupado'){ toast('Ese horario se acaba de ocupar, elige otro'); lastLoad=0; step=2; draft.time=null; render(); }
+      else { toast('No se pudo guardar la reserva. Revisa tu conexión e intenta de nuevo'); render(false); }
+      return;
+    }
+    remoteTaken.push({date:b.date,time:b.time,barber:b.barber,min:svc(b.service).min});
+  }
+  if(old) Object.assign(old,b); else bookings.push(b);
+  save(); lastBooking=old||b; wasResched=!!old; view='done'; render();
 }
 function resched(id){
   const b=bookings.find(x=>x.id===id);
@@ -669,10 +704,19 @@ function onPin(el){
   else { $('#pinErr').textContent='PIN incorrecto'; el.value=''; }
 }
 function lockPanel(){ adminOk=false; try{sessionStorage.removeItem('bekim_admin')}catch(e){} go('home'); }
-function cancelB(id){ const b=bookings.find(x=>x.id===id); b.status='off'; save(); render(); toast('Reserva cancelada — el horario quedó libre'); }
+async function cancelB(id){
+  const b=bookings.find(x=>x.id===id);
+  if(APPS_SCRIPT_URL){
+    const r=await api('cancelar',{id,phone:b.phone});
+    if(!r.ok&&r.error!=='no_existe'){ toast('No se pudo cancelar. Intenta de nuevo'); return; }
+    lastLoad=0;
+  }
+  b.status='off'; save(); render(); toast('Reserva cancelada — el horario quedó libre');
+}
 function approve(id){ const b=bookings.find(x=>x.id===id); b.status='ok'; save(); render(); toast('Cita confirmada'); }
 
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.view));
+loadTaken();
 render();
 </script>
 </body>
